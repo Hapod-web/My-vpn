@@ -13,7 +13,7 @@
 Проверка идёт с серверов GitHub, не из России: мёртвые серверы она отсекает,
 но не гарантирует прохождение белого списка вашего оператора.
 """
-import base64, io, json, os, re, socket, stat, subprocess, sys, tempfile, urllib.request, zipfile
+import base64, io, json, os, re, socket, stat, subprocess, sys, tempfile, time, urllib.request, zipfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit, parse_qsl, unquote, quote
@@ -29,7 +29,18 @@ LTE_SOURCES = [
     f"{RAW}/whoahaow/rjsxrd/refs/heads/main/githubmirror/bypass/bypass-all.txt",
     "https://gbr.mydan.online/configs",
 ]
+LSO = f"{RAW}/LSO-LinSpisokObhod/LSO-LinSpisokObhod.github.io/refs/heads/main/sub"
+APEX = f"{RAW}/Diversan313/apex-parser/refs/heads/main/subs/other"
+LTE_SOURCES += [
+    f"{LSO}/LTE.txt",
+    f"{APEX}/CF/alive_plain_CF.txt",
+    "https://gitverse.ru/api/repos/bikinitw22/apelsintel/raw/branch/main/alive_bs.txt",
+]
 WIFI_SOURCES = [
+    f"{LSO}/WIFI.txt",
+    f"{LSO}/ALL.txt",
+    f"{APEX}/AI/alive_AI.txt",
+    f"{APEX}/exotic/alive_plain_exotic.txt",
     f"{RAW}/igareck/vpn-configs-for-russia/refs/heads/main/BLACK_VLESS_RUS_mobile.txt",
     f"{RAW}/igareck/vpn-configs-for-russia/refs/heads/main/BLACK_SS%2BAll_RUS.txt",
     f"{GH}/FLAT447/v2ray-lists/raw/refs/heads/main/BLACK_FULL.txt",
@@ -39,8 +50,11 @@ WIFI_SOURCES = [
 
 SCHEMES = ("vless://", "vmess://", "trojan://", "ss://", "hysteria2://", "hy2://", "tuic://")
 UDP_SCHEMES = ("hysteria2", "hy2", "tuic")
-MAX_PER_LIST = 80
-MAX_PER_HOST = 2
+N_PER_LIST = 10          # ровно столько серверов в каждом списке (10 Wi-Fi + 10 LTE)
+MIN_OK = 5               # если после проверки живых меньше — старые файлы не трогаем
+MAX_PER_COUNTRY = 3
+MAX_CANDIDATES = 400     # столько самых «быстрых по TCP» отправляем в тяжёлую проверку
+MAX_PER_HOST = 1
 CHECK_TIMEOUT = 4.0
 CHECK = "--no-check" not in sys.argv
 XRAY_KNIFE = "https://github.com/lilendian0x00/xray-knife/releases/latest/download/Xray-knife-linux-64.zip"
@@ -133,17 +147,27 @@ def loose_key(link):
 
 
 # ---------- проверки ----------
+RTT = {}   # ссылка -> время TCP-подключения, мс (с серверов GitHub)
+
+
 def alive(link):
+    """TCP-подключение; возвращает True/False и запоминает задержку. UDP-протоколы не берём:
+    их нельзя честно проверить таким способом."""
     host, port = endpoint(link)
-    if not host or not port:
+    if not host or not port or link.split("://", 1)[0] in UDP_SCHEMES:
         return False
-    if link.split("://", 1)[0] in UDP_SCHEMES:
-        return True
-    try:
-        with socket.create_connection((host, port), timeout=CHECK_TIMEOUT):
-            return True
-    except Exception:
-        return False
+    best = None
+    for _ in range(2):  # две попытки: берём лучшую задержку
+        t = time.perf_counter()
+        try:
+            with socket.create_connection((host, port), timeout=CHECK_TIMEOUT):
+                ms = (time.perf_counter() - t) * 1000
+                best = ms if best is None else min(best, ms)
+        except Exception:
+            if best is None:
+                return False
+    RTT[link] = best
+    return True
 
 
 def e2e_filter(links):
@@ -203,14 +227,15 @@ def get_name(link):
     return unquote(link.partition("#")[2])
 
 
-def set_name(link, name):
+def set_name(link, name, desc=""):
     if link.startswith("vmess://"):
         d = vmess_data(link)
         if not d:
             return link
         d["ps"] = name
         return "vmess://" + base64.b64encode(json.dumps(d, ensure_ascii=False).encode()).decode()
-    return f"{link.partition('#')[0]}#{quote(name)}"
+    tail = f"?serverDescription={base64.b64encode(desc.encode()).decode()}" if desc else ""
+    return f"{link.partition('#')[0]}#{quote(name)}{tail}"
 
 
 def proto(link):
@@ -237,10 +262,12 @@ def proto(link):
 
 
 def geoip(hosts):
-    """host -> (cc, страна на русском). При любой ошибке возвращает пустой словарь."""
+    """host -> {cc, ru, org, hosting}. Страна определяется ТОЛЬКО по IP сервера (а не по тому, что
+    написано в чужом названии — оттуда и берутся неправильные флаги). Ошибка -> пустой словарь."""
     res = {}
     try:
         ips = {}
+
         def resolve(h):
             try:
                 return h, socket.gethostbyname(h)
@@ -255,36 +282,54 @@ def geoip(hosts):
         for i in range(0, len(uniq), 100):
             body = json.dumps(uniq[i:i + 100]).encode()
             req = urllib.request.Request(
-                "http://ip-api.com/batch?fields=status,country,countryCode,query&lang=ru",
+                "http://ip-api.com/batch?fields=status,country,countryCode,isp,org,as,hosting,query&lang=ru",
                 data=body, headers={"Content-Type": "application/json"})
             for r in json.loads(urllib.request.urlopen(req, timeout=20).read()):
                 if r.get("status") == "success":
-                    info[r["query"]] = (r["countryCode"], r["country"])
+                    info[r["query"]] = r
+            if i + 100 < len(uniq):
+                time.sleep(4)  # лимит бесплатного ip-api — 15 запросов в минуту
         for h, ip in ips.items():
-            if ip in info:
-                res[h] = info[ip]
+            r = info.get(ip)
+            if r:
+                res[h] = {"cc": r["countryCode"], "ru": r["country"],
+                          "org": f"{r.get('isp','')} {r.get('org','')} {r.get('as','')}".lower(),
+                          "hosting": bool(r.get("hosting"))}
     except Exception as e:
         print(f"GeoIP недоступен: {e}", file=sys.stderr)
     return res
 
 
 WL_DOMAINS_URL = "https://raw.githubusercontent.com/hxehex/russia-mobile-internet-whitelist/main/whitelist.txt"
+WL_HOSTINGS_URL = "https://raw.githubusercontent.com/RKPchannel/RKP_bypass_configs/refs/heads/main/wl_hostings.txt"
+SUPPORT_URL = "https://t.me/gazgoldev_help"
+SITE_URL = "https://t.me/gazgoldev"
+ANNOUNCE = "Бесплатная подписка gazgoldev: 10 серверов для Wi-Fi и 10 для LTE, обновляется каждый час."
 MARK_FAST = "💸"           # самые быстрые (по результату проверки)
 MARK_STD = "⛽️"           # обычный сервер Wi-Fi
 MARK_MAINT = "⚒️"          # техническая строка
 MARK_WL = "🪬"             # белые списки (LTE)
-FAST_N = 5                 # сколько самых быстрых помечать
-MAX_RU_LTE = 15            # российских серверов в LTE не больше
+FAST_N = 3                 # сколько самых быстрых помечать
+
+
+def _fetch_lines(url):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        text = urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "ignore")
+        return [l.strip().lower() for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    except Exception as e:
+        print(f"Список недоступен {url}: {e}", file=sys.stderr)
+        return []
 
 
 def load_wl_domains():
-    try:
-        req = urllib.request.Request(WL_DOMAINS_URL, headers={"User-Agent": "Mozilla/5.0"})
-        text = urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "ignore")
-        return {l.strip().lower() for l in text.splitlines() if l.strip() and not l.startswith("#")}
-    except Exception as e:
-        print(f"Список белых SNI недоступен: {e}", file=sys.stderr)
-        return set()
+    return set(_fetch_lines(WL_DOMAINS_URL))
+
+
+def load_wl_hostings():
+    """Названия российских хостингов, чьи сервера обычно проходят белые списки.
+    Автор списка предупреждает: не у всех белые IP, поэтому это лишь плюс к оценке."""
+    return [l for l in _fetch_lines(WL_HOSTINGS_URL) if len(l) >= 4]
 
 
 def sni_of(link):
@@ -300,113 +345,262 @@ def in_whitelist(sni, domains):
     return any(".".join(parts[i:]) in domains for i in range(len(parts) - 1))
 
 
-def pretty(links, tag, lte=False, fast=False):
-    """Подписывает, для LTE сортирует: сначала белые SNI/CIDR и зарубежные."""
-    geo = geoip({endpoint(l)[0] for l in links if endpoint(l)[0]})
-    domains = load_wl_domains() if lte else set()
+def name_cc(link):
+    """Страна из чужого названия — только запасной вариант, и только настоящая страна (не 🇪🇺)."""
+    m = FLAG_RE.search(get_name(link))
+    cc = flag_to_cc(m.group()) if m else None
+    return cc if cc in CC_RU else None
+
+
+def rank_rows(links, geo, lte, domains, wl_hosts):
     rows = []
-    for rank, l in enumerate(links):
-        nm = get_name(l)
+    for l in links:
         host = endpoint(l)[0]
-        m = FLAG_RE.search(nm)
-        cc = flag_to_cc(m.group()) if m else None
-        ru = None
-        if not cc and host in geo:
-            cc, ru = geo[host]
-        if cc and not ru:
-            ru = CC_RU.get(cc) or (geo.get(host) or (None, None))[1] or cc
-        if cc and CC_RU.get(cc):
-            ru = CC_RU[cc]
-        fl = flag(cc) if cc else "🌐"
-        cdn = "anycast" in nm.lower()
-        if cdn or not cc:
-            fl, ru = "🌐", "CDN" if cdn else (ru or "Сервер")
+        g = geo.get(host)
+        if g:
+            cc, ru = g["cc"], CC_RU.get(g["cc"]) or g["ru"]
+        else:
+            cc = name_cc(l)       # GeoIP недоступен: берём флаг из названия, но только настоящий
+            ru = CC_RU.get(cc)
+        if not cc:
+            continue              # страну не знаем — сервер не публикуем (лучше пропустить, чем соврать флагом)
+        cdn = bool(g and ("cloudflare" in g["org"] or "fastly" in g["org"] or "akamai" in g["org"]))
+        nm = get_name(l).lower()
         score = 0
         if lte:
             if in_whitelist(sni_of(l), domains):
+                score += 3
+            if "cidr" in nm:
                 score += 2
-            if "cidr" in nm.lower():
+            if g and any(h in g["org"] for h in wl_hosts):
                 score += 2
-            if cc and cc != "RU":
+            if cc == "RU":
                 score += 1
-        rows.append({"link": l, "rank": rank, "fl": fl, "ru": ru, "cc": cc, "score": score})
+        rows.append({"link": l, "cc": cc, "ru": ru, "cdn": cdn, "score": score,
+                     "rtt": RTT.get(l, 9999.0), "host": host})
+    return rows
+
+
+def pick(rows, lte, n=N_PER_LIST):
+    """Лучшие n: LTE — сначала белые списки, потом задержка; Wi-Fi — просто самые быстрые.
+    Не больше MAX_PER_COUNTRY одной страны и по одному серверу на хост."""
     if lte:
-        rows.sort(key=lambda r: (-r["score"], r["rank"]))
-    per_host, picked, n_ru = defaultdict(int), [], 0
+        rows = sorted(rows, key=lambda r: (-r["score"], r["rtt"]))
+    else:
+        rows = sorted((r for r in rows if r["cc"] != "RU"), key=lambda r: r["rtt"])
+    by_cc, hosts, out = defaultdict(int), set(), []
     for r in rows:
-        h = endpoint(r["link"])[0]
-        if per_host[h] >= MAX_PER_HOST:
+        if r["host"] in hosts or by_cc[r["cc"]] >= MAX_PER_COUNTRY:
             continue
-        if lte and r["cc"] == "RU":
-            if n_ru >= MAX_RU_LTE:
-                continue
-            n_ru += 1
-        per_host[h] += 1
-        picked.append(r)
-    out = []
-    for r in picked[:MAX_PER_LIST]:
-        # ровно один значок на сервер: самый быстрый / белые списки (LTE) / обычный
-        if fast and r["rank"] < FAST_N:
-            mark = MARK_FAST
-        elif lte:
-            mark = MARK_WL
-        else:
-            mark = MARK_STD
-        # флаг СТРОГО в начале: приложения (INCY, Happ) берут его в иконку сервера
-        out.append(set_name(r["link"], f"{r['fl']} {r['ru']} {mark}"))
+        hosts.add(r["host"])
+        by_cc[r["cc"]] += 1
+        out.append(r)
+        if len(out) == n:
+            break
     return out
+
+
+def label(picked, lte):
+    """-> [(row, имя, описание)]. Имя: «флаг Страна» (повтор — «флаг Страна 2»)."""
+    seen, out = defaultdict(int), []
+    net = "LTE" if lte else "Wi-Fi"
+    fast_pool = sorted(picked, key=lambda r: r["rtt"])[:FAST_N]
+    for r in picked:
+        seen[r["cc"]] += 1
+        fl = flag(r["cc"])
+        nm = f"{fl} {r['ru']}" + (f" {seen[r['cc']]}" if seen[r["cc"]] > 1 or
+                                   sum(1 for x in picked if x["cc"] == r["cc"]) > 1 else "")
+        if r in fast_pool:
+            desc = f"{net} · самый быстрый {MARK_FAST}"
+        else:
+            desc = f"LTE · белые списки {MARK_WL}" if lte else f"Wi-Fi · обычный {MARK_STD}"
+        out.append((r, nm, desc))
+    return out
+
+
+# ---------- JSON-подписка с «Автовыбором» (формат xray, понимают Happ / INCY) ----------
+def to_outbound(link, tag):
+    """URI -> xray outbound. Поддерживает vless / trojan / ss; остальное -> None."""
+    try:
+        u = urlsplit(link)
+        q = dict(parse_qsl(u.query))
+        scheme = u.scheme
+        host, port = u.hostname, u.port
+        if scheme in ("vless", "trojan"):
+            net = q.get("type", "tcp")
+            net = {"h2": "http"}.get(net, net)
+            ss = {"network": net, "security": q.get("security", "none")}
+            sni = q.get("sni") or q.get("host") or host
+            if ss["security"] == "reality":
+                ss["realitySettings"] = {"serverName": sni, "fingerprint": q.get("fp", "chrome"),
+                                         "publicKey": q.get("pbk", ""), "shortId": q.get("sid", ""),
+                                         "spiderX": unquote(q.get("spx", ""))}
+            elif ss["security"] == "tls":
+                ss["tlsSettings"] = {"serverName": sni, "fingerprint": q.get("fp", "chrome")}
+                if q.get("alpn"):
+                    ss["tlsSettings"]["alpn"] = unquote(q["alpn"]).split(",")
+            path = unquote(q.get("path", "/"))
+            if net == "ws":
+                ss["wsSettings"] = {"path": path, "headers": {"Host": q.get("host") or sni}}
+            elif net == "grpc":
+                ss["grpcSettings"] = {"serviceName": unquote(q.get("serviceName", "")),
+                                      "multiMode": q.get("mode") == "multi"}
+            elif net == "xhttp":
+                ss["xhttpSettings"] = {"path": path, "host": q.get("host", ""), "mode": q.get("mode", "auto")}
+            elif net == "httpupgrade":
+                ss["httpupgradeSettings"] = {"path": path, "host": q.get("host") or sni}
+            elif net == "tcp" and q.get("headerType") == "http":
+                return None
+            if scheme == "vless":
+                user = {"id": unquote(u.username or ""), "encryption": q.get("encryption", "none")}
+                if q.get("flow"):
+                    user["flow"] = q["flow"]
+                return {"tag": tag, "protocol": "vless", "streamSettings": ss,
+                        "settings": {"vnext": [{"address": host, "port": port, "users": [user]}]}}
+            return {"tag": tag, "protocol": "trojan", "streamSettings": ss,
+                    "settings": {"servers": [{"address": host, "port": port, "password": unquote(u.username or "")}]}}
+        if scheme == "ss":
+            body = link[5:].split("#", 1)[0].split("?", 1)[0]
+            if "@" not in body:
+                body = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode()
+            cred, _, hp = body.rpartition("@")
+            try:
+                method, pw = unquote(cred).split(":", 1)
+            except ValueError:
+                method, pw = base64.urlsafe_b64decode(cred + "=" * (-len(cred) % 4)).decode().split(":", 1)
+            h, _, p = hp.rpartition(":")
+            return {"tag": tag, "protocol": "shadowsocks",
+                    "settings": {"servers": [{"address": h, "port": int(p), "method": method, "password": pw}]}}
+    except Exception:
+        return None
+    return None
+
+
+def _xray_base(remarks, desc, outbounds, routing_default, extra=None):
+    cfg = {
+        "remarks": remarks,
+        "meta": {"serverDescription": desc},
+        "log": {"loglevel": "warning"},
+        "dns": {"servers": ["1.1.1.1", "8.8.8.8"]},
+        "inbounds": [
+            {"tag": "socks", "port": 10808, "listen": "127.0.0.1", "protocol": "socks",
+             "settings": {"auth": "noauth", "udp": True},
+             "sniffing": {"enabled": True, "destOverride": ["http", "tls", "quic"]}},
+            {"tag": "http", "port": 10809, "listen": "127.0.0.1", "protocol": "http"}],
+        "outbounds": outbounds + [{"tag": "direct", "protocol": "freedom"},
+                                  {"tag": "block", "protocol": "blackhole"}],
+        "routing": {"domainStrategy": "IPIfNonMatch",
+                    "rules": [{"type": "field", "ip": ["geoip:private"], "outboundTag": "direct"}] + routing_default},
+    }
+    if extra:
+        cfg.update(extra)
+    return cfg
+
+
+def json_configs(labeled, lte):
+    """[Автовыбор] + по конфигу на каждый сервер. Автовыбор — балансировщик leastPing:
+    клиент сам каждые 30 с пингует серверы С ВАШЕГО телефона и идёт на самый быстрый, так что
+    выбор учитывает именно вашу сеть (Tele2, Ростелеком, МегаФон, МТС), а не сервер GitHub."""
+    outs, singles = [], []
+    for r, nm, desc in labeled:
+        o = to_outbound(r["link"], f"p{len(outs) + 1}")
+        if not o:
+            continue
+        outs.append(o)
+        singles.append(_xray_base(nm, desc, [dict(o, tag="proxy")],
+                                  [{"type": "field", "network": "tcp,udp", "outboundTag": "proxy"}]))
+    if not outs:
+        return []
+    net = "LTE" if lte else "Wi-Fi"
+    auto = _xray_base(
+        f"{MARK_WL if lte else MARK_STD} Автовыбор {net}", f"Лучший из {len(outs)} · сам переключается 💸", outs,
+        [{"type": "field", "network": "tcp,udp", "balancerTag": "auto"}],
+        {"observatory": {"subjectSelector": ["p"], "probeUrl": "https://www.gstatic.com/generate_204",
+                         "probeInterval": "30s", "enableConcurrency": True}})
+    auto["routing"]["balancers"] = [{"tag": "auto", "selector": ["p"], "strategy": {"type": "leastPing"}}]
+    return [auto] + singles
 
 
 def info_line(text):
     """Техническая строка-заглушка (как «Продлите доступ» у платных VPN)."""
-    return f"vless://00000000-0000-0000-0000-000000000000@127.0.0.1:1?encryption=none&type=tcp#{quote(MARK_MAINT + ' ' + text)}"
+    d = base64.b64encode("Скоро вернёмся".encode()).decode()
+    return f"vless://00000000-0000-0000-0000-000000000000@127.0.0.1:1?encryption=none&type=tcp#{quote(MARK_MAINT + ' ' + text)}?serverDescription={d}"
 
 
 # ---------- сборка ----------
-def collect(sources, label):
+def collect(sources, label_):
     links = []
     for s in sources:
         try:
             got = load(s)
-            print(f"[{label}] {len(got):4d}  {s}")
+            print(f"[{label_}] {len(got):4d}  {s}")
             links += got
         except Exception as e:
-            print(f"[{label}] пропущен {s}: {e}", file=sys.stderr)
+            print(f"[{label_}] пропущен {s}: {e}", file=sys.stderr)
     seen, uniq = set(), []
     for l in links:
-        if insecure(l):
+        if insecure(l) or l.split("://", 1)[0] in UDP_SCHEMES:
             continue
         k = dedupe_key(l)
         if k not in seen:
             seen.add(k)
             uniq.append(l)
-    tested = None
     if CHECK and uniq:
-        with ThreadPoolExecutor(64) as ex:
+        with ThreadPoolExecutor(96) as ex:
             ok = list(ex.map(alive, uniq))
         uniq = [l for l, a in zip(uniq, ok) if a]
-        print(f"[{label}] ответили по TCP: {len(uniq)}")
-        tested = e2e_filter(uniq) if uniq else None
-        if tested:
-            uniq = tested
-    print(f"[{label}] итого кандидатов: {len(uniq)}")
-    return uniq, bool(tested)
+        uniq.sort(key=lambda l: RTT.get(l, 9999))
+        uniq = uniq[:MAX_CANDIDATES]
+        print(f"[{label_}] ответили по TCP: {len(uniq)}")
+        # две независимые «настоящие» проверки (трафик реально идёт через сервер); берём прошедших обе
+        first = e2e_filter(uniq) if uniq else None
+        if first:
+            second = e2e_filter(first)
+            both = [l for l in first if second and l in set(second)]
+            uniq = both if len(both) >= N_PER_LIST else first
+            print(f"[{label_}] прошли проверку: {len(uniq)} (из них дважды: {len(both)})")
+        else:
+            print(f"[{label_}] xray-knife не дал результата — остаётся только TCP-проверка", file=sys.stderr)
+    return uniq
 
 
 def write(name, title, links):
     with open(name, "w", encoding="utf-8") as f:
-        f.write(f"#profile-title: {title}\n#profile-update-interval: 3\n\n")
+        f.write(f"#profile-title: {title}\n#profile-update-interval: 1\n"
+                f"#support-url: {SUPPORT_URL}\n#profile-web-page-url: {SITE_URL}\n#announce: {ANNOUNCE}\n\n")
         f.write("\n".join(links) + "\n")
 
 
+def build(lte_c, wifi_c):
+    allc = lte_c + wifi_c
+    geo = geoip({endpoint(l)[0] for l in allc if endpoint(l)[0]})
+    domains, wl_hosts = load_wl_domains(), load_wl_hostings()
+    lte_l = label(pick(rank_rows(lte_c, geo, True, domains, wl_hosts), True), True)
+    used = {endpoint(r["link"])[0] for r, _, _ in lte_l}
+    wifi_rows = [r for r in rank_rows(wifi_c, geo, False, domains, wl_hosts) if r["host"] not in used]
+    wifi_l = label(pick(wifi_rows, False), False)
+    return lte_l, wifi_l
+
+
+def uris(labeled):
+    return [set_name(r["link"], nm, d) for r, nm, d in labeled]
+
+
 if __name__ == "__main__":
-    lte_c, lte_fast = collect(LTE_SOURCES, "LTE")
-    wifi_c, wifi_fast = collect(WIFI_SOURCES, "WiFi")
-    lte = pretty(lte_c, "LTE", lte=True, fast=lte_fast)
-    wifi = pretty(wifi_c, "Wi-Fi", lte=False, fast=wifi_fast)
-    # если источники не ответили совсем, показываем техническую строку
-    stub = [info_line("Технические работы")] if not (lte or wifi) else []
-    write("lte.txt", "gazgoldev LTE", lte or stub)
-    write("wifi.txt", "gazgoldev Wi-Fi", wifi or stub)
-    write("sub.txt", "gazgoldev", lte + wifi or stub)
-    print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi")
+    lte_c = collect(LTE_SOURCES, "LTE")
+    wifi_c = collect(WIFI_SOURCES, "WiFi")
+    lte_l, wifi_l = build(lte_c, wifi_c)
+    print(f"отобрано: {len(lte_l)} LTE + {len(wifi_l)} Wi-Fi")
+    if len(lte_l) < MIN_OK or len(wifi_l) < MIN_OK:
+        # источники/проверка сегодня подвели: оставляем прошлую рабочую подписку, а не затираем её пустой
+        print("слишком мало живых серверов — файлы не обновляю", file=sys.stderr)
+        sys.exit(0)
+    lte, wifi = uris(lte_l), uris(wifi_l)
+    write("lte.txt", "gazgoldev LTE", lte)
+    write("wifi.txt", "gazgoldev Wi-Fi", wifi)
+    write("sub.txt", "gazgoldev", lte + wifi)
+    jl, jw = json_configs(lte_l, True), json_configs(wifi_l, False)
+    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jl + jw)):
+        with open(fn, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+    print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi; sub.json: {len(jl) + len(jw)} записей")

@@ -50,10 +50,11 @@ WIFI_SOURCES = [
 
 SCHEMES = ("vless://", "vmess://", "trojan://", "ss://", "hysteria2://", "hy2://", "tuic://")
 UDP_SCHEMES = ("hysteria2", "hy2", "tuic")
-N_PER_LIST = 10          # ровно столько серверов в каждом списке (10 Wi-Fi + 10 LTE)
+N_LTE, N_WIFI = 40, 20   # LTE больше: именно там у бесплатных серверов хуже всего. Временно много, чтобы хоть часть работала
+N_PER_LIST = N_LTE
 MIN_OK = 5               # если после проверки живых меньше — старые файлы не трогаем
-MAX_PER_COUNTRY = 3
-MAX_CANDIDATES = 400     # столько самых «быстрых по TCP» отправляем в тяжёлую проверку
+MAX_PER_COUNTRY = 8
+MAX_CANDIDATES = 600     # столько самых «быстрых по TCP» отправляем в тяжёлую проверку
 MAX_PER_HOST = 1
 CHECK_TIMEOUT = 4.0
 CHECK = "--no-check" not in sys.argv
@@ -326,7 +327,7 @@ WL_DOMAINS_URL = "https://raw.githubusercontent.com/hxehex/russia-mobile-interne
 WL_HOSTINGS_URL = "https://raw.githubusercontent.com/RKPchannel/RKP_bypass_configs/refs/heads/main/wl_hostings.txt"
 SUPPORT_URL = "https://t.me/gazgoldev_help"
 SITE_URL = "https://t.me/gazgoldev"
-ANNOUNCE = "Бесплатная подписка gazgoldev: 10 серверов для Wi-Fi и 10 для LTE, обновляется каждый час."
+ANNOUNCE = "Бесплатная подписка gazgoldev: Автовыбор + серверы для LTE и Wi-Fi. Обновляется каждый час."
 MARK_FAST = "💸"           # самые быстрые (по результату проверки)
 MARK_STD = "⛽️"           # обычный сервер Wi-Fi
 MARK_MAINT = "⚒️"          # техническая строка
@@ -374,6 +375,35 @@ def name_cc(link):
     return cc if cc in CC_RU else None
 
 
+PROBE = {"lte": {}, "wifi": {}}   # ссылка -> задержка (мс), измеренная НА ВАШЕМ телефоне/ПК в сетях РФ
+PROBE_MAX_AGE = 12 * 3600
+
+
+def load_probe():
+    """Читает probe/lte-*.txt и probe/wifi-*.txt (их заливает probe.py с телефона/ПК). Старше 12 ч — игнорирует."""
+    import glob
+    now = time.time()
+    for fn in glob.glob("probe/*.txt"):
+        kind = "lte" if os.path.basename(fn).startswith("lte") else "wifi"
+        try:
+            lines = open(fn, encoding="utf-8").read().splitlines()
+        except OSError:
+            continue
+        ts = next((int(l.split(":", 1)[1]) for l in lines if l.startswith("#updated:")), 0)
+        if now - ts > PROBE_MAX_AGE:
+            print(f"probe: {fn} устарел, пропускаю")
+            continue
+        n = 0
+        for l in lines:
+            if l.startswith(SCHEMES) and "\t" in l:
+                link, ms = l.rsplit("\t", 1)
+                PROBE[kind][link] = min(PROBE[kind].get(link, 1e9), float(ms)); n += 1
+        print(f"probe: {fn}: {n} проверенных серверов")
+
+
+OWN = set()   # ваши собственные серверы из own_lte.txt / own_wifi.txt — идут первыми, без проверок
+
+
 def rank_rows(links, geo, lte, domains, wl_hosts):
     rows = []
     for l in links:
@@ -399,7 +429,8 @@ def rank_rows(links, geo, lte, domains, wl_hosts):
             if cc == "RU":
                 score += 1
         rows.append({"link": l, "cc": cc, "ru": ru, "cdn": cdn, "score": score,
-                     "rtt": RTT.get(l, 9999.0), "host": host})
+                     "rtt": RTT.get(l, 9999.0), "host": host, "own": l in OWN,
+                     "probe": PROBE["lte" if lte else "wifi"].get(l)})
     return rows
 
 
@@ -414,16 +445,20 @@ def adj(r):
     return r["rtt"] * (.6 if r["cc"] in NEAR else 1.0) + (0 if r["cc"] in NEAR else FAR_PENALTY)
 
 
-def pick(rows, lte, n=N_PER_LIST):
-    """Лучшие n: LTE — сначала белые списки, потом задержка; Wi-Fi — просто самые быстрые.
-    Не больше MAX_PER_COUNTRY одной страны и по одному серверу на хост."""
+def pick(rows, lte, n=N_PER_LIST, per_cc=MAX_PER_COUNTRY):
+    """Лучшие n. Сначала свои серверы, затем проверенные на реальной сети (probe.py), затем остальные:
+    LTE — по белым спискам и задержке, Wi-Fi — по задержке. По одному серверу на хост."""
+    def pk(r):
+        p = r.get("probe")
+        return (p is None, p or 0)
     if lte:
-        rows = sorted(rows, key=lambda r: (-r["score"], adj(r)))
+        rows = sorted(rows, key=lambda r: (not r["own"], *pk(r), -r["score"], adj(r)))
     else:
-        rows = sorted((r for r in rows if r["cc"] != "RU"), key=adj)
+        rows = sorted((r for r in rows if r["cc"] != "RU" or r["own"] or r.get("probe") is not None),
+                      key=lambda r: (not r["own"], *pk(r), adj(r)))
     by_cc, hosts, out = defaultdict(int), set(), []
     for r in rows:
-        if r["host"] in hosts or by_cc[r["cc"]] >= MAX_PER_COUNTRY:
+        if r["host"] in hosts or by_cc[r["cc"]] >= per_cc:
             continue
         hosts.add(r["host"])
         by_cc[r["cc"]] += 1
@@ -443,10 +478,15 @@ def label(picked, lte):
         fl = flag(r["cc"])
         nm = f"{fl} {r['ru']}" + (f" {seen[r['cc']]}" if seen[r["cc"]] > 1 or
                                    sum(1 for x in picked if x["cc"] == r["cc"]) > 1 else "")
-        if r in fast_pool:
+        if r.get("own"):
+            desc = f"{net} · свой сервер {MARK_FAST}"
+        elif r.get("probe") is not None:
+            desc = f"{net} · проверен в РФ {MARK_FAST}"
+        elif r in fast_pool:
             desc = f"{net} · самый быстрый {MARK_FAST}"
         else:
-            desc = f"LTE · белые списки {MARK_WL}" if lte else f"Wi-Fi · обычный {MARK_STD}"
+            desc = (f"LTE · белые списки {MARK_WL}" if r["score"] >= 3 else f"LTE · обычный {MARK_STD}") if lte \
+                else f"Wi-Fi · обычный {MARK_STD}"
         out.append((r, nm, desc))
     return out
 
@@ -530,7 +570,7 @@ def _xray_base(remarks, desc, outbounds, routing_default, extra=None):
     return cfg
 
 
-def json_configs(labeled, lte):
+def json_configs(labeled, lte, only_auto=False):
     """[Автовыбор] + по конфигу на каждый сервер. Автовыбор — балансировщик leastPing:
     клиент сам каждые 30 с пингует серверы С ВАШЕГО телефона и идёт на самый быстрый, так что
     выбор учитывает именно вашу сеть (Tele2, Ростелеком, МегаФон, МТС), а не сервер GitHub."""
@@ -544,14 +584,17 @@ def json_configs(labeled, lte):
                                   [{"type": "field", "network": "tcp,udp", "outboundTag": "proxy"}]))
     if not outs:
         return []
-    net = "LTE" if lte else "Wi-Fi"
+    if lte is None:
+        title = f"🚀 Автовыбор"
+    else:
+        title = f"{MARK_WL if lte else MARK_STD} Автовыбор {'LTE' if lte else 'Wi-Fi'}"
     auto = _xray_base(
-        f"{MARK_WL if lte else MARK_STD} Автовыбор {net}", f"Лучший из {len(outs)} · сам переключается 💸", outs,
+        title, f"Лучший из {len(outs)} · сам переключается 💸", outs,
         [{"type": "field", "network": "tcp,udp", "balancerTag": "auto"}],
         {"observatory": {"subjectSelector": ["p"], "probeUrl": "https://www.gstatic.com/generate_204",
-                         "probeInterval": "30s", "enableConcurrency": True}})
+                         "probeInterval": "45s", "enableConcurrency": True}})
     auto["routing"]["balancers"] = [{"tag": "auto", "selector": ["p"], "strategy": {"type": "leastPing"}}]
-    return [auto] + singles
+    return [auto] if only_auto else [auto] + singles
 
 
 def info_line(text):
@@ -608,21 +651,45 @@ def build(lte_c, wifi_c):
     allc = lte_c + wifi_c
     geo = geoip({endpoint(l)[0] for l in allc if endpoint(l)[0]})
     domains, wl_hosts = load_wl_domains(), load_wl_hostings()
-    lte_l = label(pick(rank_rows(lte_c, geo, True, domains, wl_hosts), True), True)
+    lte_rows = rank_rows(lte_c, geo, True, domains, wl_hosts)
+    wifi_rows_all = rank_rows(wifi_c, geo, False, domains, wl_hosts)
+    write_candidates(lte_rows, wifi_rows_all)
+    lte_l = label(pick(lte_rows, True, n=N_LTE), True)
     used = {endpoint(r["link"])[0] for r, _, _ in lte_l}
-    wifi_rows = [r for r in rank_rows(wifi_c, geo, False, domains, wl_hosts) if r["host"] not in used]
-    wifi_l = label(pick(wifi_rows, False), False)
+    wifi_rows = [r for r in wifi_rows_all if r["host"] not in used]
+    wifi_l = label(pick(wifi_rows, False, n=N_WIFI), False)
     return lte_l, wifi_l
+
+
+def write_candidates(lte_rows, wifi_rows):
+    """Список кандидатов, которые забирает probe.py (телефон/ПК) и проверяет в реальных сетях РФ."""
+    for fn, rows, lte in (("candidates_lte.txt", lte_rows, True), ("candidates_wifi.txt", wifi_rows, False)):
+        top = pick([dict(r, probe=None) for r in rows], lte, n=80, per_cc=20)
+        with open(fn, "w", encoding="utf-8") as f:
+            f.write(f"#updated:{int(time.time())}\n" + "\n".join(r["link"] for r in top) + "\n")
 
 
 def uris(labeled):
     return [set_name(r["link"], nm, d) for r, nm, d in labeled]
 
 
+def read_own(fn):
+    try:
+        with open(fn, encoding="utf-8") as f:
+            return [l.strip() for l in f if l.strip().startswith(SCHEMES)]
+    except OSError:
+        return []
+
+
 if __name__ == "__main__":
-    lte_c = collect(LTE_SOURCES, "LTE")
-    wifi_c = collect(WIFI_SOURCES, "WiFi")
-    lte_l, wifi_l = build(lte_c, wifi_c)
+    own_l, own_w = read_own("own_lte.txt"), read_own("own_wifi.txt")
+    OWN.update(own_l + own_w)
+    print(f"свои серверы: LTE {len(own_l)}, Wi-Fi {len(own_w)}")
+    load_probe()
+    lte_c = own_l + list(PROBE["lte"]) + collect(LTE_SOURCES, "LTE")
+    wifi_c = own_w + list(PROBE["wifi"]) + collect(WIFI_SOURCES, "WiFi")
+    # в LTE-список можно брать и «вайфайные» серверы: без режима белых списков они работают и на мобильной сети
+    lte_l, wifi_l = build(lte_c + [l for l in wifi_c if l not in set(lte_c)], wifi_c)
     print(f"отобрано: {len(lte_l)} LTE + {len(wifi_l)} Wi-Fi")
     if len(lte_l) < MIN_OK or len(wifi_l) < MIN_OK:
         # источники/проверка сегодня подвели: оставляем прошлую рабочую подписку, а не затираем её пустой
@@ -633,7 +700,8 @@ if __name__ == "__main__":
     write("wifi.txt", "GAZGOLDEV WI-FI", wifi)
     write("sub.txt", "GAZGOLDEV", lte + wifi)
     jl, jw = json_configs(lte_l, True), json_configs(wifi_l, False)
-    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jl + jw)):
+    jall = json_configs(lte_l + wifi_l, None, only_auto=True)   # общий «🚀 Автовыбор» — из всех серверов, и для LTE, и для Wi-Fi
+    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jall + jl + jw)):
         with open(fn, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
     print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi; sub.json: {len(jl) + len(jw)} записей")

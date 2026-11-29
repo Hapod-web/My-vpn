@@ -403,13 +403,24 @@ def rank_rows(links, geo, lte, domains, wl_hosts):
     return rows
 
 
+# Проверка идёт из США, поэтому по «чистому» пингу побеждают серверы Америки — а из России они далеко и чаще
+# закрыты. Страны рядом с Россией получают бонус, дальние — штраф.
+NEAR = {"DE", "NL", "FI", "SE", "PL", "EE", "LV", "LT", "RU", "KZ", "TR", "BG", "AT", "CZ", "HU", "RO", "MD",
+        "GE", "AM", "NO", "DK", "FR", "CH", "UA", "BY", "RS", "GB", "IE"}
+FAR_PENALTY = 450.0
+
+
+def adj(r):
+    return r["rtt"] * (.6 if r["cc"] in NEAR else 1.0) + (0 if r["cc"] in NEAR else FAR_PENALTY)
+
+
 def pick(rows, lte, n=N_PER_LIST):
     """Лучшие n: LTE — сначала белые списки, потом задержка; Wi-Fi — просто самые быстрые.
     Не больше MAX_PER_COUNTRY одной страны и по одному серверу на хост."""
     if lte:
-        rows = sorted(rows, key=lambda r: (-r["score"], r["rtt"]))
+        rows = sorted(rows, key=lambda r: (-r["score"], adj(r)))
     else:
-        rows = sorted((r for r in rows if r["cc"] != "RU"), key=lambda r: r["rtt"])
+        rows = sorted((r for r in rows if r["cc"] != "RU"), key=adj)
     by_cc, hosts, out = defaultdict(int), set(), []
     for r in rows:
         if r["host"] in hosts or by_cc[r["cc"]] >= MAX_PER_COUNTRY:
@@ -426,7 +437,7 @@ def label(picked, lte):
     """-> [(row, имя, описание)]. Имя: «флаг Страна» (повтор — «флаг Страна 2»)."""
     seen, out = defaultdict(int), []
     net = "LTE" if lte else "Wi-Fi"
-    fast_pool = sorted(picked, key=lambda r: r["rtt"])[:FAST_N]
+    fast_pool = sorted(picked, key=adj)[:FAST_N]
     for r in picked:
         seen[r["cc"]] += 1
         fl = flag(r["cc"])

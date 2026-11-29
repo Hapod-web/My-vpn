@@ -2,7 +2,7 @@
  {
   "remarks": "🪬 Автовыбор LTE",
   "meta": {
-   "serverDescription": "Лучший из 10 · сам переключается 💸"
+   "serverDescription": "Лучший из 9 · сам переключается 💸"
   },
   "log": {
    "loglevel": "warning"
@@ -47,28 +47,26 @@
      "network": "ws",
      "security": "tls",
      "tlsSettings": {
-      "serverName": "freeceshi6.frii.site",
-      "fingerprint": "unsafe",
-      "alpn": [
-       "http/1.1"
-      ]
+      "serverName": "subgift3.gcorecdn.com",
+      "fingerprint": "chrome"
      },
      "wsSettings": {
-      "path": "/??ed=2048",
+      "path": "/t.me-SubGift",
       "headers": {
-       "Host": "freeceshi6.frii.site"
+       "Host": "subgift3.gcorecdn.com"
       }
      }
     },
     "settings": {
      "vnext": [
       {
-       "address": "188.114.98.0",
+       "address": "subgift3.gcorecdn.com",
        "port": 443,
        "users": [
         {
-         "id": "53bbdad4-2f4e-45db-8df4-fa491a6a7227",
-         "encryption": "none"
+         "id": "fda5ee91-5596-4f3b-b1ad-1e8d671f4a5f",
+         "encryption": "mlkem768x25519plus.native.0rtt.N0wnhNW4TQvKRIEM-KCo10h3KKwT6AZ6nQdgq_fkDz0",
+         "flow": "xtls-rprx-vision"
         }
        ]
       }
@@ -83,7 +81,7 @@
      "security": "tls",
      "tlsSettings": {
       "serverName": "jp3.yohototo.top",
-      "fingerprint": "chrome"
+      "fingerprint": "unsafe"
      },
      "wsSettings": {
       "path": "/tyxyws",
@@ -95,7 +93,7 @@
     "settings": {
      "vnext": [
       {
-       "address": "104.18.42.98",
+       "address": "104.18.153.10",
        "port": 443,
        "users": [
         {
@@ -114,24 +112,24 @@
      "network": "ws",
      "security": "tls",
      "tlsSettings": {
-      "serverName": "speed.dulacloud.store",
-      "fingerprint": "chrome"
+      "serverName": "barbered-mattocks.video-streams.org",
+      "fingerprint": "firefox"
      },
      "wsSettings": {
-      "path": "/dula?Telegram-WangCai2",
+      "path": "/ws",
       "headers": {
-       "Host": "speed.dulacloud.store"
+       "Host": "barbered-mattocks.video-streams.org"
       }
      }
     },
     "settings": {
      "vnext": [
       {
-       "address": "188.42.89.7",
-       "port": 8443,
+       "address": "151.101.193.242",
+       "port": 443,
        "users": [
         {
-         "id": "7967bf59-57e3-4cde-9898-527b0fe60022",
+         "id": "4612b62d-3bc7-4a12-9957-eda9797ddee6",
          "encryption": "none"
         }
        ]
@@ -146,24 +144,24 @@
      "network": "ws",
      "security": "tls",
      "tlsSettings": {
-      "serverName": "speed.dulacloud.store",
+      "serverName": "freeceshi6.frii.site",
       "fingerprint": "chrome"
      },
      "wsSettings": {
-      "path": "/dula?Telegram-WangCai2",
+      "path": "/proxyip=ProxyIP.JP.CMLiussss.netfp=chrome?ed#Telegram---mehrosaboran",
       "headers": {
-       "Host": "speed.dulacloud.store"
+       "Host": "freeceshi6.frii.site"
       }
      }
     },
     "settings": {
      "vnext": [
       {
-       "address": "37.153.171.7",
+       "address": "172.64.154.113",
        "port": 8443,
        "users": [
         {
-         "id": "7967bf59-57e3-4cde-9898-527b0fe60022",
+         "id": "53bbdad4-2f4e-45db-8df4-fa491a6a7227",
          "encryption": "none"
         }
        ]
@@ -194,7 +192,7 @@
     "settings": {
      "vnext": [
       {
-       "address": "104.20.5.134",
+       "address": "188.114.99.0",
        "port": 443,
        "users": [
         {
@@ -213,24 +211,24 @@
      "network": "ws",
      "security": "tls",
      "tlsSettings": {
-      "serverName": "worker3.xomoh98816.workers.dev",
-      "fingerprint": "chrome"
+      "serverName": "worker3.jegakey970.workers.dev",
+      "fingerprint": "firefox"
      },
      "wsSettings": {
-      "path": "/LF5LdoZelHLG07nl",
+      "path": "/",
       "headers": {
-       "Host": "worker3.xomoh98816.workers.dev"
+       "Host": "worker3.jegakey970.workers.dev"
       }
      }
     },
     "settings": {
      "vnext": [
       {
-       "address": "31.43.179.0",
+       "address": "45.135.235.255",
        "port": 443,
        "users": [
         {
-         "id": "1bc29b34-0a7d-4252-97bb-1cc3514e7d42",
+         "id": "48cfe81c-3f0b-457f-b740-fbbfc6f679aa",
          "encryption": "none"
         }
        ]
@@ -240,38 +238,6 @@
    },
    {
     "tag": "p7",
-    "protocol": "vless",
-    "streamSettings": {
-     "network": "ws",
-     "security": "tls",
-     "tlsSettings": {
-      "serverName": "speed.dulacloud.store",
-      "fingerprint": "chrome"
-     },
-     "wsSettings": {
-      "path": "/dula?Telegram-WangCai2",
-      "headers": {
-       "Host": "speed.dulacloud.store"
-      }
-     }
-    },
-    "settings": {
-     "vnext": [
-      {
-       "address": "188.42.145.7",
-       "port": 8443,
-       "users": [
-        {
-         "id": "7967bf59-57e3-4cde-9898-527b0fe60022",
-         "encryption": "none"
-        }
-       ]
-      }
-     ]
-    }
-   },
-   {
-    "tag": "p8",
     "protocol": "vless",
     "streamSettings": {
      "network": "ws",
@@ -303,42 +269,7 @@
     }
    },
    {
-    "tag": "p9",
-    "protocol": "vless",
-    "streamSettings": {
-     "network": "ws",
-     "security": "tls",
-     "tlsSettings": {
-      "serverName": "freeceshi6.frii.site",
-      "fingerprint": "chrome",
-      "alpn": [
-       "http/1.1"
-      ]
-     },
-     "wsSettings": {
-      "path": "/",
-      "headers": {
-       "Host": "freeceshi6.frii.site"
-      }
-     }
-    },
-    "settings": {
-     "vnext": [
-      {
-       "address": "202.37.33.80",
-       "port": 443,
-       "users": [
-        {
-         "id": "53bbdad4-2f4e-45db-8df4-fa491a6a7227",
-         "encryption": "none"
-        }
-       ]
-      }
-     ]
-    }
-   },
-   {
-    "tag": "p10",
+    "tag": "p8",
     "protocol": "vless",
     "streamSettings": {
      "network": "ws",
@@ -357,11 +288,43 @@
     "settings": {
      "vnext": [
       {
-       "address": "185.156.19.7",
+       "address": "185.18.250.7",
        "port": 8443,
        "users": [
         {
          "id": "7967bf59-57e3-4cde-9898-527b0fe60022",
+         "encryption": "none"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tag": "p9",
+    "protocol": "vless",
+    "streamSettings": {
+     "network": "ws",
+     "security": "tls",
+     "tlsSettings": {
+      "serverName": "worker3.xomoh98816.workers.dev",
+      "fingerprint": "firefox"
+     },
+     "wsSettings": {
+      "path": "/LF5LdoZelHLG07nl",
+      "headers": {
+       "Host": "worker3.xomoh98816.workers.dev"
+      }
+     }
+    },
+    "settings": {
+     "vnext": [
+      {
+       "address": "31.43.179.0",
+       "port": 443,
+       "users": [
+        {
+         "id": "1bc29b34-0a7d-4252-97bb-1cc3514e7d42",
          "encryption": "none"
         }
        ]
@@ -416,6 +379,107 @@
   }
  },
  {
+  "remarks": "🇱🇺 Люксембург",
+  "meta": {
+   "serverDescription": "LTE · самый быстрый 💸"
+  },
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "port": 10808,
+    "listen": "127.0.0.1",
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls",
+      "quic"
+     ]
+    }
+   },
+   {
+    "tag": "http",
+    "port": 10809,
+    "listen": "127.0.0.1",
+    "protocol": "http"
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "streamSettings": {
+     "network": "ws",
+     "security": "tls",
+     "tlsSettings": {
+      "serverName": "subgift3.gcorecdn.com",
+      "fingerprint": "chrome"
+     },
+     "wsSettings": {
+      "path": "/t.me-SubGift",
+      "headers": {
+       "Host": "subgift3.gcorecdn.com"
+      }
+     }
+    },
+    "settings": {
+     "vnext": [
+      {
+       "address": "subgift3.gcorecdn.com",
+       "port": 443,
+       "users": [
+        {
+         "id": "fda5ee91-5596-4f3b-b1ad-1e8d671f4a5f",
+         "encryption": "mlkem768x25519plus.native.0rtt.N0wnhNW4TQvKRIEM-KCo10h3KKwT6AZ6nQdgq_fkDz0",
+         "flow": "xtls-rprx-vision"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "type": "field",
+     "ip": [
+      "geoip:private"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "type": "field",
+     "network": "tcp,udp",
+     "outboundTag": "proxy"
+    }
+   ]
+  }
+ },
+ {
   "remarks": "🇨🇦 Канада 1",
   "meta": {
    "serverDescription": "LTE · самый быстрый 💸"
@@ -463,27 +527,24 @@
      "network": "ws",
      "security": "tls",
      "tlsSettings": {
-      "serverName": "freeceshi6.frii.site",
-      "fingerprint": "unsafe",
-      "alpn": [
-       "http/1.1"
-      ]
+      "serverName": "jp3.yohototo.top",
+      "fingerprint": "unsafe"
      },
      "wsSettings": {
-      "path": "/??ed=2048",
+      "path": "/tyxyws",
       "headers": {
-       "Host": "freeceshi6.frii.site"
+       "Host": "jp3.yohototo.top"
       }
      }
     },
     "settings": {
      "vnext": [
       {
-       "address": "188.114.98.0",
+       "address": "104.18.153.10",
        "port": 443,
        "users": [
         {
-         "id": "53bbdad4-2f4e-45db-8df4-fa491a6a7227",
+         "id": "4e4f1f70-5e56-4a76-bb9d-db087f4690c4",
          "encryption": "none"
         }
        ]
@@ -566,224 +627,24 @@
      "network": "ws",
      "security": "tls",
      "tlsSettings": {
-      "serverName": "jp3.yohototo.top",
-      "fingerprint": "chrome"
+      "serverName": "barbered-mattocks.video-streams.org",
+      "fingerprint": "firefox"
      },
      "wsSettings": {
-      "path": "/tyxyws",
+      "path": "/ws",
       "headers": {
-       "Host": "jp3.yohototo.top"
+       "Host": "barbered-mattocks.video-streams.org"
       }
      }
     },
     "settings": {
      "vnext": [
       {
-       "address": "104.18.42.98",
+       "address": "151.101.193.242",
        "port": 443,
        "users": [
         {
-         "id": "4e4f1f70-5e56-4a76-bb9d-db087f4690c4",
-         "encryption": "none"
-        }
-       ]
-      }
-     ]
-    }
-   },
-   {
-    "tag": "direct",
-    "protocol": "freedom"
-   },
-   {
-    "tag": "block",
-    "protocol": "blackhole"
-   }
-  ],
-  "routing": {
-   "domainStrategy": "IPIfNonMatch",
-   "rules": [
-    {
-     "type": "field",
-     "ip": [
-      "geoip:private"
-     ],
-     "outboundTag": "direct"
-    },
-    {
-     "type": "field",
-     "network": "tcp,udp",
-     "outboundTag": "proxy"
-    }
-   ]
-  }
- },
- {
-  "remarks": "🇳🇱 Нидерланды 1",
-  "meta": {
-   "serverDescription": "LTE · самый быстрый 💸"
-  },
-  "log": {
-   "loglevel": "warning"
-  },
-  "dns": {
-   "servers": [
-    "1.1.1.1",
-    "8.8.8.8"
-   ]
-  },
-  "inbounds": [
-   {
-    "tag": "socks",
-    "port": 10808,
-    "listen": "127.0.0.1",
-    "protocol": "socks",
-    "settings": {
-     "auth": "noauth",
-     "udp": true
-    },
-    "sniffing": {
-     "enabled": true,
-     "destOverride": [
-      "http",
-      "tls",
-      "quic"
-     ]
-    }
-   },
-   {
-    "tag": "http",
-    "port": 10809,
-    "listen": "127.0.0.1",
-    "protocol": "http"
-   }
-  ],
-  "outbounds": [
-   {
-    "tag": "proxy",
-    "protocol": "vless",
-    "streamSettings": {
-     "network": "ws",
-     "security": "tls",
-     "tlsSettings": {
-      "serverName": "speed.dulacloud.store",
-      "fingerprint": "chrome"
-     },
-     "wsSettings": {
-      "path": "/dula?Telegram-WangCai2",
-      "headers": {
-       "Host": "speed.dulacloud.store"
-      }
-     }
-    },
-    "settings": {
-     "vnext": [
-      {
-       "address": "188.42.89.7",
-       "port": 8443,
-       "users": [
-        {
-         "id": "7967bf59-57e3-4cde-9898-527b0fe60022",
-         "encryption": "none"
-        }
-       ]
-      }
-     ]
-    }
-   },
-   {
-    "tag": "direct",
-    "protocol": "freedom"
-   },
-   {
-    "tag": "block",
-    "protocol": "blackhole"
-   }
-  ],
-  "routing": {
-   "domainStrategy": "IPIfNonMatch",
-   "rules": [
-    {
-     "type": "field",
-     "ip": [
-      "geoip:private"
-     ],
-     "outboundTag": "direct"
-    },
-    {
-     "type": "field",
-     "network": "tcp,udp",
-     "outboundTag": "proxy"
-    }
-   ]
-  }
- },
- {
-  "remarks": "🇳🇱 Нидерланды 2",
-  "meta": {
-   "serverDescription": "LTE · белые списки 🪬"
-  },
-  "log": {
-   "loglevel": "warning"
-  },
-  "dns": {
-   "servers": [
-    "1.1.1.1",
-    "8.8.8.8"
-   ]
-  },
-  "inbounds": [
-   {
-    "tag": "socks",
-    "port": 10808,
-    "listen": "127.0.0.1",
-    "protocol": "socks",
-    "settings": {
-     "auth": "noauth",
-     "udp": true
-    },
-    "sniffing": {
-     "enabled": true,
-     "destOverride": [
-      "http",
-      "tls",
-      "quic"
-     ]
-    }
-   },
-   {
-    "tag": "http",
-    "port": 10809,
-    "listen": "127.0.0.1",
-    "protocol": "http"
-   }
-  ],
-  "outbounds": [
-   {
-    "tag": "proxy",
-    "protocol": "vless",
-    "streamSettings": {
-     "network": "ws",
-     "security": "tls",
-     "tlsSettings": {
-      "serverName": "speed.dulacloud.store",
-      "fingerprint": "chrome"
-     },
-     "wsSettings": {
-      "path": "/dula?Telegram-WangCai2",
-      "headers": {
-       "Host": "speed.dulacloud.store"
-      }
-     }
-    },
-    "settings": {
-     "vnext": [
-      {
-       "address": "37.153.171.7",
-       "port": 8443,
-       "users": [
-        {
-         "id": "7967bf59-57e3-4cde-9898-527b0fe60022",
+         "id": "4612b62d-3bc7-4a12-9957-eda9797ddee6",
          "encryption": "none"
         }
        ]
@@ -867,6 +728,106 @@
      "security": "tls",
      "tlsSettings": {
       "serverName": "freeceshi6.frii.site",
+      "fingerprint": "chrome"
+     },
+     "wsSettings": {
+      "path": "/proxyip=ProxyIP.JP.CMLiussss.netfp=chrome?ed#Telegram---mehrosaboran",
+      "headers": {
+       "Host": "freeceshi6.frii.site"
+      }
+     }
+    },
+    "settings": {
+     "vnext": [
+      {
+       "address": "172.64.154.113",
+       "port": 8443,
+       "users": [
+        {
+         "id": "53bbdad4-2f4e-45db-8df4-fa491a6a7227",
+         "encryption": "none"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "type": "field",
+     "ip": [
+      "geoip:private"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "type": "field",
+     "network": "tcp,udp",
+     "outboundTag": "proxy"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇺🇸 США 2",
+  "meta": {
+   "serverDescription": "LTE · белые списки 🪬"
+  },
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "port": 10808,
+    "listen": "127.0.0.1",
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls",
+      "quic"
+     ]
+    }
+   },
+   {
+    "tag": "http",
+    "port": 10809,
+    "listen": "127.0.0.1",
+    "protocol": "http"
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "streamSettings": {
+     "network": "ws",
+     "security": "tls",
+     "tlsSettings": {
+      "serverName": "freeceshi6.frii.site",
       "fingerprint": "chrome",
       "alpn": [
        "http/1.1"
@@ -882,7 +843,7 @@
     "settings": {
      "vnext": [
       {
-       "address": "104.20.5.134",
+       "address": "188.114.99.0",
        "port": 443,
        "users": [
         {
@@ -922,7 +883,7 @@
   }
  },
  {
-  "remarks": "🇰🇿 Казахстан",
+  "remarks": "🇺🇦 Украина",
   "meta": {
    "serverDescription": "LTE · белые списки 🪬"
   },
@@ -969,24 +930,24 @@
      "network": "ws",
      "security": "tls",
      "tlsSettings": {
-      "serverName": "worker3.xomoh98816.workers.dev",
-      "fingerprint": "chrome"
+      "serverName": "worker3.jegakey970.workers.dev",
+      "fingerprint": "firefox"
      },
      "wsSettings": {
-      "path": "/LF5LdoZelHLG07nl",
+      "path": "/",
       "headers": {
-       "Host": "worker3.xomoh98816.workers.dev"
+       "Host": "worker3.jegakey970.workers.dev"
       }
      }
     },
     "settings": {
      "vnext": [
       {
-       "address": "31.43.179.0",
+       "address": "45.135.235.255",
        "port": 443,
        "users": [
         {
-         "id": "1bc29b34-0a7d-4252-97bb-1cc3514e7d42",
+         "id": "48cfe81c-3f0b-457f-b740-fbbfc6f679aa",
          "encryption": "none"
         }
        ]
@@ -1022,107 +983,7 @@
   }
  },
  {
-  "remarks": "🇳🇱 Нидерланды 3",
-  "meta": {
-   "serverDescription": "LTE · белые списки 🪬"
-  },
-  "log": {
-   "loglevel": "warning"
-  },
-  "dns": {
-   "servers": [
-    "1.1.1.1",
-    "8.8.8.8"
-   ]
-  },
-  "inbounds": [
-   {
-    "tag": "socks",
-    "port": 10808,
-    "listen": "127.0.0.1",
-    "protocol": "socks",
-    "settings": {
-     "auth": "noauth",
-     "udp": true
-    },
-    "sniffing": {
-     "enabled": true,
-     "destOverride": [
-      "http",
-      "tls",
-      "quic"
-     ]
-    }
-   },
-   {
-    "tag": "http",
-    "port": 10809,
-    "listen": "127.0.0.1",
-    "protocol": "http"
-   }
-  ],
-  "outbounds": [
-   {
-    "tag": "proxy",
-    "protocol": "vless",
-    "streamSettings": {
-     "network": "ws",
-     "security": "tls",
-     "tlsSettings": {
-      "serverName": "speed.dulacloud.store",
-      "fingerprint": "chrome"
-     },
-     "wsSettings": {
-      "path": "/dula?Telegram-WangCai2",
-      "headers": {
-       "Host": "speed.dulacloud.store"
-      }
-     }
-    },
-    "settings": {
-     "vnext": [
-      {
-       "address": "188.42.145.7",
-       "port": 8443,
-       "users": [
-        {
-         "id": "7967bf59-57e3-4cde-9898-527b0fe60022",
-         "encryption": "none"
-        }
-       ]
-      }
-     ]
-    }
-   },
-   {
-    "tag": "direct",
-    "protocol": "freedom"
-   },
-   {
-    "tag": "block",
-    "protocol": "blackhole"
-   }
-  ],
-  "routing": {
-   "domainStrategy": "IPIfNonMatch",
-   "rules": [
-    {
-     "type": "field",
-     "ip": [
-      "geoip:private"
-     ],
-     "outboundTag": "direct"
-    },
-    {
-     "type": "field",
-     "network": "tcp,udp",
-     "outboundTag": "proxy"
-    }
-   ]
-  }
- },
- {
-  "remarks": "🇺🇸 США",
+  "remarks": "🇺🇸 США 3",
   "meta": {
    "serverDescription": "LTE · белые списки 🪬"
   },
@@ -1222,110 +1083,7 @@
   }
  },
  {
-  "remarks": "🇳🇿 Новая Зеландия",
-  "meta": {
-   "serverDescription": "LTE · белые списки 🪬"
-  },
-  "log": {
-   "loglevel": "warning"
-  },
-  "dns": {
-   "servers": [
-    "1.1.1.1",
-    "8.8.8.8"
-   ]
-  },
-  "inbounds": [
-   {
-    "tag": "socks",
-    "port": 10808,
-    "listen": "127.0.0.1",
-    "protocol": "socks",
-    "settings": {
-     "auth": "noauth",
-     "udp": true
-    },
-    "sniffing": {
-     "enabled": true,
-     "destOverride": [
-      "http",
-      "tls",
-      "quic"
-     ]
-    }
-   },
-   {
-    "tag": "http",
-    "port": 10809,
-    "listen": "127.0.0.1",
-    "protocol": "http"
-   }
-  ],
-  "outbounds": [
-   {
-    "tag": "proxy",
-    "protocol": "vless",
-    "streamSettings": {
-     "network": "ws",
-     "security": "tls",
-     "tlsSettings": {
-      "serverName": "freeceshi6.frii.site",
-      "fingerprint": "chrome",
-      "alpn": [
-       "http/1.1"
-      ]
-     },
-     "wsSettings": {
-      "path": "/",
-      "headers": {
-       "Host": "freeceshi6.frii.site"
-      }
-     }
-    },
-    "settings": {
-     "vnext": [
-      {
-       "address": "202.37.33.80",
-       "port": 443,
-       "users": [
-        {
-         "id": "53bbdad4-2f4e-45db-8df4-fa491a6a7227",
-         "encryption": "none"
-        }
-       ]
-      }
-     ]
-    }
-   },
-   {
-    "tag": "direct",
-    "protocol": "freedom"
-   },
-   {
-    "tag": "block",
-    "protocol": "blackhole"
-   }
-  ],
-  "routing": {
-   "domainStrategy": "IPIfNonMatch",
-   "rules": [
-    {
-     "type": "field",
-     "ip": [
-      "geoip:private"
-     ],
-     "outboundTag": "direct"
-    },
-    {
-     "type": "field",
-     "network": "tcp,udp",
-     "outboundTag": "proxy"
-    }
-   ]
-  }
- },
- {
-  "remarks": "🇬🇧 Великобритания",
+  "remarks": "🇪🇸 Испания",
   "meta": {
    "serverDescription": "LTE · белые списки 🪬"
   },
@@ -1385,11 +1143,111 @@
     "settings": {
      "vnext": [
       {
-       "address": "185.156.19.7",
+       "address": "185.18.250.7",
        "port": 8443,
        "users": [
         {
          "id": "7967bf59-57e3-4cde-9898-527b0fe60022",
+         "encryption": "none"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "type": "field",
+     "ip": [
+      "geoip:private"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "type": "field",
+     "network": "tcp,udp",
+     "outboundTag": "proxy"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇰🇿 Казахстан",
+  "meta": {
+   "serverDescription": "LTE · белые списки 🪬"
+  },
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "port": 10808,
+    "listen": "127.0.0.1",
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls",
+      "quic"
+     ]
+    }
+   },
+   {
+    "tag": "http",
+    "port": 10809,
+    "listen": "127.0.0.1",
+    "protocol": "http"
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "streamSettings": {
+     "network": "ws",
+     "security": "tls",
+     "tlsSettings": {
+      "serverName": "worker3.xomoh98816.workers.dev",
+      "fingerprint": "firefox"
+     },
+     "wsSettings": {
+      "path": "/LF5LdoZelHLG07nl",
+      "headers": {
+       "Host": "worker3.xomoh98816.workers.dev"
+      }
+     }
+    },
+    "settings": {
+     "vnext": [
+      {
+       "address": "31.43.179.0",
+       "port": 443,
+       "users": [
+        {
+         "id": "1bc29b34-0a7d-4252-97bb-1cc3514e7d42",
          "encryption": "none"
         }
        ]

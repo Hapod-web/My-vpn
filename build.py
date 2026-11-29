@@ -147,22 +147,44 @@ def loose_key(link):
 
 
 # ---------- проверки ----------
-RTT = {}   # ссылка -> время TCP-подключения, мс (с серверов GitHub)
+RTT = {}   # ссылка -> время подключения (TCP + TLS-рукопожатие), мс (с серверов GitHub)
+NO_TLS_PENALTY = 10000.0   # серверы без TLS/Reality проверить нечем — уходят в конец очереди
+
+
+def tls_probe(host, port, sni):
+    """TCP + настоящее TLS-рукопожатие с нужным SNI. У Reality-сервера в ответ приходит
+    сертификат сайта-маскировки; сервер без Reality/TLS или «заглушка» рукопожатие не пройдёт."""
+    import ssl
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    t = time.perf_counter()
+    with socket.create_connection((host, port), timeout=CHECK_TIMEOUT) as raw:
+        raw.settimeout(CHECK_TIMEOUT)
+        with ctx.wrap_socket(raw, server_hostname=sni or host):
+            return (time.perf_counter() - t) * 1000
 
 
 def alive(link):
-    """TCP-подключение; возвращает True/False и запоминает задержку. UDP-протоколы не берём:
-    их нельзя честно проверить таким способом."""
+    """True, если сервер реально отвечает. Для TLS/Reality — по рукопожатию, иначе по TCP.
+    UDP-протоколы не берём: их нельзя честно проверить таким способом."""
     host, port = endpoint(link)
     if not host or not port or link.split("://", 1)[0] in UDP_SCHEMES:
         return False
+    sec = query(link).get("security", "") if not link.startswith("vmess://") else \
+        ("tls" if (vmess_data(link) or {}).get("tls") == "tls" else "")
+    if link.startswith("trojan://"):
+        sec = sec or "tls"
     best = None
     for _ in range(2):  # две попытки: берём лучшую задержку
-        t = time.perf_counter()
         try:
-            with socket.create_connection((host, port), timeout=CHECK_TIMEOUT):
-                ms = (time.perf_counter() - t) * 1000
-                best = ms if best is None else min(best, ms)
+            if sec in ("tls", "reality"):
+                ms = tls_probe(host, port, sni_of(link) or host)
+            else:
+                t = time.perf_counter()
+                with socket.create_connection((host, port), timeout=CHECK_TIMEOUT):
+                    ms = (time.perf_counter() - t) * 1000 + NO_TLS_PENALTY
+            best = ms if best is None else min(best, ms)
         except Exception:
             if best is None:
                 return False
@@ -596,9 +618,9 @@ if __name__ == "__main__":
         print("слишком мало живых серверов — файлы не обновляю", file=sys.stderr)
         sys.exit(0)
     lte, wifi = uris(lte_l), uris(wifi_l)
-    write("lte.txt", "gazgoldev LTE", lte)
-    write("wifi.txt", "gazgoldev Wi-Fi", wifi)
-    write("sub.txt", "gazgoldev", lte + wifi)
+    write("lte.txt", "GAZGOLDEV LTE", lte)
+    write("wifi.txt", "GAZGOLDEV WI-FI", wifi)
+    write("sub.txt", "GAZGOLDEV", lte + wifi)
     jl, jw = json_configs(lte_l, True), json_configs(wifi_l, False)
     for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jl + jw)):
         with open(fn, "w", encoding="utf-8") as f:

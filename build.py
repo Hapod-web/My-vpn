@@ -574,7 +574,7 @@ def is_ru(nm):
     return "🇷🇺" in nm or "Россия" in nm
 
 
-def json_configs(labeled, lte, only_auto=False, title=None, desc=None, probe=None):
+def json_configs(labeled, lte, only_auto=False, title=None, desc=None, probe=None, stable=False):
     """[Автовыбор] + по конфигу на каждый сервер. Автовыбор — балансировщик leastPing:
     клиент сам каждые 30 с пингует серверы С ВАШЕГО телефона и идёт на самый быстрый, так что
     выбор учитывает именно вашу сеть (Tele2, Ростелеком, МегаФон, МТС), а не сервер GitHub."""
@@ -598,8 +598,8 @@ def json_configs(labeled, lte, only_auto=False, title=None, desc=None, probe=Non
         title, desc or f"Лучший из {len(outs)} · сам переключается 💸", outs,
         [{"type": "field", "network": "tcp,udp", "balancerTag": "auto"}],
         {"observatory": {"subjectSelector": ["p"], "probeUrl": probe or "https://www.gstatic.com/generate_204",
-                         "probeInterval": "45s", "enableConcurrency": True}})
-    auto["routing"]["balancers"] = [{"tag": "auto", "selector": ["p"], "strategy": {"type": "leastPing"}}]
+                         "probeInterval": "60s" if stable else "45s", "enableConcurrency": True}})
+    auto["routing"]["balancers"] = [{"tag": "auto", "selector": ["p"], "strategy": ({"type": "leastLoad", "settings": {"expected": 2, "maxRTT": "1500ms", "tolerance": 0.5, "baselines": ["800ms"]}} if stable else {"type": "leastPing"})}]
     return [auto] if only_auto else [auto] + singles
 
 
@@ -715,7 +715,9 @@ if __name__ == "__main__":
     jai = json_configs(pool, None, only_auto=True, title="🧠 Нейросети · YouTube · TG",
                        desc=f"Лучший из {len(pool)} · без РФ · проверка по YouTube 💸",
                        probe="https://www.youtube.com/generate_204")
-    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jall + jai + jl + jw)):
+    jst = json_configs(pool[:10], None, only_auto=True, title="🎮 Стабильный · игры · TikTok",
+                       desc="Редко переключается, соединение не рвётся 💸")
+    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jst + jall + jai + jl + jw)):
         with open(fn, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
     print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi; sub.json: {len(jl) + len(jw)} записей")

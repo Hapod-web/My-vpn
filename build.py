@@ -570,7 +570,11 @@ def _xray_base(remarks, desc, outbounds, routing_default, extra=None):
     return cfg
 
 
-def json_configs(labeled, lte, only_auto=False):
+def is_ru(nm):
+    return "🇷🇺" in nm or "Россия" in nm
+
+
+def json_configs(labeled, lte, only_auto=False, title=None, desc=None, probe=None):
     """[Автовыбор] + по конфигу на каждый сервер. Автовыбор — балансировщик leastPing:
     клиент сам каждые 30 с пингует серверы С ВАШЕГО телефона и идёт на самый быстрый, так что
     выбор учитывает именно вашу сеть (Tele2, Ростелеком, МегаФон, МТС), а не сервер GitHub."""
@@ -584,14 +588,16 @@ def json_configs(labeled, lte, only_auto=False):
                                   [{"type": "field", "network": "tcp,udp", "outboundTag": "proxy"}]))
     if not outs:
         return []
-    if lte is None:
-        title = f"🚀 Автовыбор"
+    if title:
+        pass
+    elif lte is None:
+        title = "🚀 Автовыбор"
     else:
         title = f"{MARK_WL if lte else MARK_STD} Автовыбор {'LTE' if lte else 'Wi-Fi'}"
     auto = _xray_base(
-        title, f"Лучший из {len(outs)} · сам переключается 💸", outs,
+        title, desc or f"Лучший из {len(outs)} · сам переключается 💸", outs,
         [{"type": "field", "network": "tcp,udp", "balancerTag": "auto"}],
-        {"observatory": {"subjectSelector": ["p"], "probeUrl": "https://www.gstatic.com/generate_204",
+        {"observatory": {"subjectSelector": ["p"], "probeUrl": probe or "https://www.gstatic.com/generate_204",
                          "probeInterval": "45s", "enableConcurrency": True}})
     auto["routing"]["balancers"] = [{"tag": "auto", "selector": ["p"], "strategy": {"type": "leastPing"}}]
     return [auto] if only_auto else [auto] + singles
@@ -700,8 +706,16 @@ if __name__ == "__main__":
     write("wifi.txt", "GAZGOLDEV WI-FI", wifi)
     write("sub.txt", "GAZGOLDEV", lte + wifi)
     jl, jw = json_configs(lte_l, True), json_configs(wifi_l, False)
-    jall = json_configs(lte_l + wifi_l, None, only_auto=True)   # общий «🚀 Автовыбор» — из всех серверов, и для LTE, и для Wi-Fi
-    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jall + jl + jw)):
+    # без российских серверов: через них не работают Telegram/YouTube/нейросети; для Wi-Fi добавляем и LTE-пул (больше шансов)
+    seen_l, pool = set(), []
+    for r, nm, d in wifi_l + lte_l:
+        if r["link"] not in seen_l and not is_ru(nm):
+            seen_l.add(r["link"]); pool.append((r, nm, d))
+    jall = json_configs(pool, None, only_auto=True)
+    jai = json_configs(pool, None, only_auto=True, title="🧠 Нейросети · YouTube · TG",
+                       desc=f"Лучший из {len(pool)} · без РФ · проверка по YouTube 💸",
+                       probe="https://www.youtube.com/generate_204")
+    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jall + jai + jl + jw)):
         with open(fn, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
     print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi; sub.json: {len(jl) + len(jw)} записей")

@@ -50,7 +50,7 @@ WIFI_SOURCES = [
 
 SCHEMES = ("vless://", "vmess://", "trojan://", "ss://", "hysteria2://", "hy2://", "tuic://")
 UDP_SCHEMES = ("hysteria2", "hy2", "tuic")
-N_LTE, N_WIFI = 40, 20   # LTE больше: именно там у бесплатных серверов хуже всего. Временно много, чтобы хоть часть работала
+N_LTE, N_WIFI = 40, 20   # LTE больше: именно там у публичных серверов хуже всего. Временно много, чтобы хоть часть работала
 N_PER_LIST = N_LTE
 MIN_OK = 5               # если после проверки живых меньше — старые файлы не трогаем
 MAX_PER_COUNTRY = 8
@@ -74,6 +74,14 @@ CC_RU = {
 
 
 # ---------- загрузка и разбор ----------
+def extra_sources():
+    try:
+        with open("sources_extra.txt", encoding="utf-8") as f:
+            return [l.strip() for l in f if l.strip().startswith("http")]
+    except OSError:
+        return []
+
+
 def load(src):
     if os.path.exists(src):
         with open(src, encoding="utf-8", errors="ignore") as f:
@@ -692,8 +700,9 @@ if __name__ == "__main__":
     OWN.update(own_l + own_w)
     print(f"свои серверы: LTE {len(own_l)}, Wi-Fi {len(own_w)}")
     load_probe()
-    lte_c = own_l + list(PROBE["lte"]) + collect(LTE_SOURCES, "LTE")
-    wifi_c = own_w + list(PROBE["wifi"]) + collect(WIFI_SOURCES, "WiFi")
+    extra = extra_sources()  # ссылки, которые владелец добавил через бота (файл sources_extra.txt)
+    lte_c = own_l + list(PROBE["lte"]) + collect(LTE_SOURCES + extra, "LTE")
+    wifi_c = own_w + list(PROBE["wifi"]) + collect(WIFI_SOURCES + extra, "WiFi")
     # в LTE-список можно брать и «вайфайные» серверы: без режима белых списков они работают и на мобильной сети
     lte_l, wifi_l = build(lte_c + [l for l in wifi_c if l not in set(lte_c)], wifi_c)
     print(f"отобрано: {len(lte_l)} LTE + {len(wifi_l)} Wi-Fi")
@@ -713,12 +722,16 @@ if __name__ == "__main__":
             seen_l.add(r["link"]); pool.append((r, nm, d))
     pool = pool[:30]  # меньше узлов = легче файл и быстрее обновление подписки
     jall = json_configs(pool, None, only_auto=True)
+    jprem = json_configs(pool, None, only_auto=True, title="💎 Автовыбор Premium",
+                         desc=f"Лучший из {len(pool)} · полный доступ 💸")
+    # общая (открытая) подписка: самые лучшие серверы, но немного; всё остальное — по личной ссылке из бота
+    jfree = json_configs(pool[:8], None, title="🚀 Автовыбор", desc="Лучшие серверы · полный доступ и Premium — в боте 💎")
     jai = json_configs(pool, None, only_auto=True, title="🧠 Нейросети · YouTube · TG",
                        desc=f"Лучший из {len(pool)} · без РФ · проверка по YouTube 💸",
                        probe="https://www.youtube.com/generate_204")
     jst = json_configs(pool[:10], None, only_auto=True, title="🎮 Стабильный · игры · TikTok",
                        desc="Редко переключается, соединение не рвётся 💸")
-    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jst + jall + jai + jl[:13] + jw[:9]), ("phone.json", jst + jall)):
+    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jst + jprem + jai + jall + jl[:13] + jw[:9]), ("free.json", jfree), ("phone.json", jst + jall)):
         with open(fn, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi; sub.json: {len(jl) + len(jw)} записей")

@@ -711,13 +711,14 @@ if __name__ == "__main__":
     for r, nm, d in wifi_l + lte_l:
         if r["link"] not in seen_l and not is_ru(nm):
             seen_l.add(r["link"]); pool.append((r, nm, d))
+    pool = pool[:30]  # меньше узлов = легче файл и быстрее обновление подписки
     jall = json_configs(pool, None, only_auto=True)
     jai = json_configs(pool, None, only_auto=True, title="🧠 Нейросети · YouTube · TG",
                        desc=f"Лучший из {len(pool)} · без РФ · проверка по YouTube 💸",
                        probe="https://www.youtube.com/generate_204")
     jst = json_configs(pool[:10], None, only_auto=True, title="🎮 Стабильный · игры · TikTok",
                        desc="Редко переключается, соединение не рвётся 💸")
-    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jst + jall + jai + jl + jw), ("phone.json", jst + jall)):
+    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jst + jall + jai + jl[:13] + jw[:9]), ("phone.json", jst + jall)):
         with open(fn, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=1)
+            json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi; sub.json: {len(jl) + len(jw)} записей")

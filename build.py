@@ -607,7 +607,7 @@ def json_configs(labeled, lte, only_auto=False, title=None, desc=None, probe=Non
         [{"type": "field", "network": "tcp,udp", "balancerTag": "auto"}],
         {"observatory": {"subjectSelector": ["p"], "probeUrl": probe or "https://www.gstatic.com/generate_204",
                          "probeInterval": "60s" if stable else "45s", "enableConcurrency": True}})
-    auto["routing"]["balancers"] = [{"tag": "auto", "selector": ["p"], "strategy": ({"type": "leastLoad", "settings": {"expected": 2, "maxRTT": "1500ms", "tolerance": 0.5, "baselines": ["800ms"]}} if stable else {"type": "leastPing"})}]
+    auto["routing"]["balancers"] = [{"tag": "auto", "selector": ["p"], "strategy": ({"type": "leastLoad", "settings": {"expected": 3, "maxRTT": "3500ms", "tolerance": 0.6, "baselines": ["1200ms"]}} if stable else {"type": "leastPing"})}]
     return [auto] if only_auto else [auto] + singles
 
 
@@ -729,9 +729,9 @@ if __name__ == "__main__":
     jai = json_configs(pool, None, only_auto=True, title="🧠 Нейросети · YouTube · TG",
                        desc=f"Лучший из {len(pool)} · без РФ · проверка по YouTube 💸",
                        probe="https://www.youtube.com/generate_204")
-    jst = json_configs(pool[:10], None, only_auto=True, title="🎮 Стабильный · игры · TikTok",
-                       desc="Редко переключается, соединение не рвётся 💸")
-    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jst + jprem + jai + jall + jl[:6] + jw[:4]), ("free.json", jfree), ("phone.json", jst + jall)):
+    jst = json_configs(pool, None, only_auto=True, title="🎮 Стабильный · игры · TikTok",
+                       desc="Редко переключается, соединение не рвётся 💸", stable=True)
+    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jall + jst + jai + jprem + jl[:1] + jw[:1]), ("free.json", jfree), ("phone.json", jst + jall)):
         with open(fn, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi; sub.json: {len(jl) + len(jw)} записей")

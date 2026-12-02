@@ -731,7 +731,7 @@ if __name__ == "__main__":
                        probe="https://www.youtube.com/generate_204")
     jst = json_configs(pool[:10], None, only_auto=True, title="🎮 Стабильный · игры · TikTok",
                        desc="Редко переключается, соединение не рвётся 💸")
-    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jst + jprem + jai + jall + jl[:13] + jw[:9]), ("free.json", jfree), ("phone.json", jst + jall)):
+    for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jst + jprem + jai + jall + jl[:6] + jw[:4]), ("free.json", jfree), ("phone.json", jst + jall)):
         with open(fn, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi; sub.json: {len(jl) + len(jw)} записей")

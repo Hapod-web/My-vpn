@@ -14,11 +14,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: python3 build.py
+        env:
+          WORKER_KEY: ${{ secrets.WORKER_KEY }}
       - name: Commit changes
         run: |
           git config user.name "sub-bot"
           git config user.email "sub-bot@users.noreply.github.com"
-          git add sub.txt lte.txt wifi.txt lte.json wifi.json sub.json free.json phone.json candidates_lte.txt candidates_wifi.txt
+          git add -A
+          git reset -q -- probe 2>/dev/null || true
           git diff --staged --quiet || git commit -m "update subscription"
           git pull --rebase -q || true
           git push

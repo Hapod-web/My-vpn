@@ -777,9 +777,11 @@ if __name__ == "__main__":
             seen_l.add(r["link"]); pool.append((r, nm, d))
     # проверка по TikTok: серверы, через которые он открывается, ставим в начало пула (остальные остаются как запасные)
     pool_st = None
+    tt_n = 0
     try:
         tt = e2e_filter([r["link"] for r, _, _ in pool], "https://www.tiktok.com/") or []
         tts = set(tt)
+        tt_n = len(tts)
         print(f"TikTok: открывается через {len(tts)} из {len(pool)}")
         if tts:
             pool = [x for x in pool if x[0]["link"] in tts] + [x for x in pool if x[0]["link"] not in tts]
@@ -813,4 +815,8 @@ if __name__ == "__main__":
             continue
         with open(fn, "w", encoding="utf-8") as f:
             f.write(text)
+    try:
+        worker_put("stats.json", json.dumps({"t": int(time.time()), "lte": len(lte_l), "wifi": len(wifi_l), "pool": len(pool), "tiktok": tt_n}))
+    except Exception as e:
+        print(f"stats не отправлены: {type(e).__name__}", file=sys.stderr)
     print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi; sub.json: {len(jl) + len(jw)} записей")

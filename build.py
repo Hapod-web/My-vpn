@@ -732,7 +732,7 @@ if __name__ == "__main__":
     jst = json_configs(pool, None, only_auto=True, title="🎮 Стабильный · игры · TikTok",
                        desc="Редко переключается, соединение не рвётся 💸", stable=True)
     # отдельные серверы (минимум 12) — чтобы можно было выбрать вручную, а не только «Автовыбор»
-    jsing = json_configs(pool[:14], None)[1:]
+    jsing = json_configs(pool[:20], None)[1:]
     for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jall + jst + jai + jprem + jl[:1] + jw[:1] + jsing), ("free.json", jfree), ("phone.json", jst + jall)):
         with open(fn, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

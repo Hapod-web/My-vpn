@@ -74,12 +74,31 @@ CC_RU = {
 
 
 # ---------- загрузка и разбор ----------
+def norm_url(u):
+    """Обычная ссылка на файл GitHub (blob) -> raw; gist -> raw."""
+    m = re.match(r"https://github\.com/([^/]+)/([^/]+)/blob/(.+)", u)
+    if m:
+        return f"https://raw.githubusercontent.com/{m.group(1)}/{m.group(2)}/{m.group(3)}"
+    m = re.match(r"https://gist\.github\.com/([^/]+)/([0-9a-f]+)/?$", u)
+    if m:
+        return f"https://gist.githubusercontent.com/{m.group(1)}/{m.group(2)}/raw"
+    return u
+
+
 def extra_sources():
+    """Источники из sources_extra.txt (репозиторий) и из Worker (добавлены через бота) — без токена GitHub."""
+    out = []
     try:
         with open("sources_extra.txt", encoding="utf-8") as f:
-            return [l.strip() for l in f if l.strip().startswith("http")]
+            out += [l.strip() for l in f if l.strip().startswith("http")]
     except OSError:
-        return []
+        pass
+    try:
+        req = urllib.request.Request("https://gazgoldev.yanexr59.workers.dev/sources.txt", headers={"User-Agent": "Mozilla/5.0"})
+        out += [l.strip() for l in urllib.request.urlopen(req, timeout=15).read().decode().splitlines() if l.strip().startswith("http")]
+    except Exception as e:
+        print(f"источники из Worker недоступны: {e}", file=sys.stderr)
+    return [norm_url(u) for u in dict.fromkeys(out)]
 
 
 def load(src):
@@ -87,10 +106,12 @@ def load(src):
         with open(src, encoding="utf-8", errors="ignore") as f:
             text = f.read()
     else:
-        req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0"})
+        req = urllib.request.Request(norm_url(src), headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=25) as r:
             text = r.read().decode("utf-8", "ignore")
     text = text.strip()
+    if "<html" in text[:300].lower():  # страница вместо списка: ссылки могут лежать внутри текста
+        text = re.sub(r"<[^>]+>", "\n", text)
     if not any(s in text for s in SCHEMES):
         try:
             text = base64.b64decode(text + "=" * (-len(text) % 4)).decode("utf-8", "ignore")
@@ -201,7 +222,7 @@ def alive(link):
     return True
 
 
-def e2e_filter(links):
+def e2e_filter(links, url=None):
     """Реальная проверка через xray-knife. Возвращает отсортированный список или None."""
     try:
         d = tempfile.mkdtemp()
@@ -220,7 +241,7 @@ def e2e_filter(links):
         inp = os.path.join(d, "in.txt")
         with open(inp, "w") as f:
             f.write("\n".join(links))
-        p = subprocess.run([binary, "http", "-f", inp], cwd=d, timeout=900,
+        p = subprocess.run([binary, "http", "-f", inp] + (["-u", url] if url else []), cwd=d, timeout=900,
                            capture_output=True, text=True)
         found = [l.strip() for l in p.stdout.splitlines() if l.strip().startswith(SCHEMES)]
         for cand in (os.path.join(d, "valid.txt"), "valid.txt"):
@@ -720,6 +741,18 @@ if __name__ == "__main__":
     for r, nm, d in wifi_l + lte_l:
         if r["link"] not in seen_l and not is_ru(nm):
             seen_l.add(r["link"]); pool.append((r, nm, d))
+    # проверка по TikTok: серверы, через которые он открывается, ставим в начало пула (остальные остаются как запасные)
+    pool_st = None
+    try:
+        tt = e2e_filter([r["link"] for r, _, _ in pool], "https://www.tiktok.com/") or []
+        tts = set(tt)
+        print(f"TikTok: открывается через {len(tts)} из {len(pool)}")
+        if tts:
+            pool = [x for x in pool if x[0]["link"] in tts] + [x for x in pool if x[0]["link"] not in tts]
+            if len(tts) >= 3:
+                pool_st = [x for x in pool if x[0]["link"] in tts][:20]
+    except Exception as e:
+        print(f"проверка TikTok пропущена: {e}", file=sys.stderr)
     pool = pool[:30]  # меньше узлов = легче файл и быстрее обновление подписки
     jall = json_configs(pool, None, only_auto=True)
     jprem = json_configs(pool, None, only_auto=True, title="💎 Автовыбор Premium",
@@ -729,7 +762,7 @@ if __name__ == "__main__":
     jai = json_configs(pool, None, only_auto=True, title="🧠 Нейросети · YouTube · TG",
                        desc=f"Лучший из {len(pool)} · без РФ · проверка по YouTube 💸",
                        probe="https://www.youtube.com/generate_204")
-    jst = json_configs(pool, None, only_auto=True, title="🎮 Стабильный · игры · TikTok",
+    jst = json_configs(pool_st or pool, None, only_auto=True, title="🎮 Стабильный · игры · TikTok",
                        desc="Редко переключается, соединение не рвётся 💸", stable=True)
     # отдельные серверы (минимум 12) — чтобы можно было выбрать вручную, а не только «Автовыбор»
     jsing = json_configs(pool[:20], None)[1:]

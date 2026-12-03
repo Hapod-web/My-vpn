@@ -74,6 +74,33 @@ CC_RU = {
 
 
 # ---------- загрузка и разбор ----------
+WORKER = "https://gazgoldev.yanexr59.workers.dev"
+WKEY = os.environ.get("WORKER_KEY", "")   # секрет репозитория (Settings -> Secrets -> Actions); без него закрытые данные не читаются и не пишутся
+
+
+def worker_get(path):
+    if not WKEY:
+        raise RuntimeError("нет WORKER_KEY")
+    req = urllib.request.Request(WORKER + path, headers={"x-key": WKEY, "User-Agent": "gazgoldev-build"})
+    return json.loads(urllib.request.urlopen(req, timeout=20).read())
+
+
+def worker_put(name, data):
+    if not WKEY:
+        return False
+    body = json.dumps({"name": name, "data": data}).encode()
+    req = urllib.request.Request(WORKER + "/api/pub", data=body, method="POST",
+                                 headers={"x-key": WKEY, "content-type": "application/json", "User-Agent": "gazgoldev-build"})
+    urllib.request.urlopen(req, timeout=60).read()
+    return True
+
+
+def mask(u):
+    """В публичный журнал сборки адреса источников не выводим: только домен."""
+    m = re.match(r"https?://([^/]+)", u)
+    return (m.group(1) + "/…") if m else "источник"
+
+
 def norm_url(u):
     """Обычная ссылка на файл GitHub (blob) -> raw; gist -> raw."""
     m = re.match(r"https://github\.com/([^/]+)/([^/]+)/blob/(.+)", u)
@@ -94,10 +121,9 @@ def extra_sources():
     except OSError:
         pass
     try:
-        req = urllib.request.Request("https://gazgoldev.yanexr59.workers.dev/sources.txt", headers={"User-Agent": "Mozilla/5.0"})
-        out += [l.strip() for l in urllib.request.urlopen(req, timeout=15).read().decode().splitlines() if l.strip().startswith("http")]
+        out += worker_get("/api/src").get("list", [])
     except Exception as e:
-        print(f"источники из Worker недоступны: {e}", file=sys.stderr)
+        print(f"источники из Worker недоступны: {type(e).__name__}", file=sys.stderr)
     return [norm_url(u) for u in dict.fromkeys(out)]
 
 
@@ -412,6 +438,14 @@ def load_probe():
     """Читает probe/lte-*.txt и probe/wifi-*.txt (их заливает probe.py с телефона/ПК). Старше 12 ч — игнорирует."""
     import glob
     now = time.time()
+    try:  # замеры из домашней сети хранятся в Worker (токен GitHub не нужен)
+        os.makedirs("probe", exist_ok=True)
+        for kind, v in worker_get("/api/probe").items():
+            if v and v.get("text"):
+                with open(f"probe/{kind}-home.txt", "w", encoding="utf-8") as f:
+                    f.write(f"#updated:{int(v['t'] / 1000)}\n" + v["text"])
+    except Exception as e:
+        print(f"probe из Worker недоступен: {type(e).__name__}", file=sys.stderr)
     for fn in glob.glob("probe/*.txt"):
         kind = "lte" if os.path.basename(fn).startswith("lte") else "wifi"
         try:
@@ -644,10 +678,10 @@ def collect(sources, label_):
     for s in sources:
         try:
             got = load(s)
-            print(f"[{label_}] {len(got):4d}  {s}")
+            print(f"[{label_}] {len(got):4d}  {mask(s)}")
             links += got
         except Exception as e:
-            print(f"[{label_}] пропущен {s}: {e}", file=sys.stderr)
+            print(f"[{label_}] пропущен {mask(s)}: {type(e).__name__}", file=sys.stderr)
     seen, uniq = set(), []
     for l in links:
         if insecure(l) or l.split("://", 1)[0] in UDP_SCHEMES:
@@ -767,6 +801,16 @@ if __name__ == "__main__":
     # отдельные серверы (минимум 12) — чтобы можно было выбрать вручную, а не только «Автовыбор»
     jsing = json_configs(pool[:20], None)[1:]
     for fn, data in (("lte.json", jl), ("wifi.json", jw), ("sub.json", jall + jst + jai + jprem + jl[:1] + jw[:1] + jsing), ("free.json", jfree), ("phone.json", jst + jall)):
+        text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        try:
+            pushed = worker_put(fn, text)
+        except Exception as e:
+            pushed = False
+            print(f"{fn}: в Worker не отправлен ({type(e).__name__})", file=sys.stderr)
+        if pushed and fn in ("sub.json", "phone.json"):
+            if os.path.exists(fn):
+                os.remove(fn)   # премиум-набор хранится только в закрытом хранилище Worker, не в публичном репозитории
+            continue
         with open(fn, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+            f.write(text)
     print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi; sub.json: {len(jl) + len(jw)} записей")

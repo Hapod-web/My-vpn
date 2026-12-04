@@ -742,7 +742,7 @@ def build(lte_c, wifi_c):
 def write_candidates(lte_rows, wifi_rows):
     """Список кандидатов, которые забирает probe.py (телефон/ПК) и проверяет в реальных сетях РФ."""
     for fn, rows, lte in (("candidates_lte.txt", lte_rows, True), ("candidates_wifi.txt", wifi_rows, False)):
-        top = pick([dict(r, probe=None) for r in rows], lte, n=80, per_cc=20)
+        top = pick([dict(r, probe=None) for r in rows], lte, n=400, per_cc=100)
         with open(fn, "w", encoding="utf-8") as f:
             f.write(f"#updated:{int(time.time())}\n" + "\n".join(r["link"] for r in top) + "\n")
 

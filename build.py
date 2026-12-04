@@ -493,7 +493,7 @@ def rank_rows(links, geo, lte, domains, wl_hosts):
                 score += 1
         rows.append({"link": l, "cc": cc, "ru": ru, "cdn": cdn, "score": score,
                      "rtt": RTT.get(l, 9999.0), "host": host, "own": l in OWN,
-                     "probe": PROBE["lte" if lte else "wifi"].get(l)})
+                     "probe": min((x for x in (PROBE["lte"].get(l), PROBE["wifi"].get(l)) if x is not None), default=None)})
     return rows
 
 
@@ -502,6 +502,7 @@ def rank_rows(links, geo, lte, domains, wl_hosts):
 NEAR = {"DE", "NL", "FI", "SE", "PL", "EE", "LV", "LT", "RU", "KZ", "TR", "BG", "AT", "CZ", "HU", "RO", "MD",
         "GE", "AM", "NO", "DK", "FR", "CH", "UA", "BY", "RS", "GB", "IE"}
 FAR_PENALTY = 450.0
+STRICT_MIN = 10   # сколько серверов должно пройти домашнюю проверку, чтобы по ней фильтровать, а не только ранжировать
 
 
 def adj(r):
@@ -723,6 +724,14 @@ def build(lte_c, wifi_c):
     lte_rows = rank_rows(lte_c, geo, True, domains, wl_hosts)
     wifi_rows_all = rank_rows(wifi_c, geo, False, domains, wl_hosts)
     write_candidates(lte_rows, wifi_rows_all)
+    # сервер, не прошедший проверку из дома (TLS-рукопожатие из РФ), в подписку не берём — если проверенных хватает
+    def home_ok(rows):
+        ok = [r for r in rows if r["probe"] is not None or r["own"]]
+        if len(ok) >= STRICT_MIN:
+            print(f"домашняя проверка: оставляю {len(ok)} из {len(rows)}")
+            return ok
+        return rows
+    lte_rows, wifi_rows_all = home_ok(lte_rows), home_ok(wifi_rows_all)
     lte_l = label(pick(lte_rows, True, n=N_LTE), True)
     used = {endpoint(r["link"])[0] for r, _, _ in lte_l}
     wifi_rows = [r for r in wifi_rows_all if r["host"] not in used]

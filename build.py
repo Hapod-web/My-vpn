@@ -752,7 +752,7 @@ def build(lte_c, wifi_c):
     # сервер, не прошедший проверку из дома (TLS-рукопожатие из РФ), в подписку не берём — если проверенных хватает
     def home_ok(rows):
         ok = [r for r in rows if r["probe"] is not None or r["own"]]
-        if len(ok) >= STRICT_MIN:
+        if ok:    # только подтверждённые из дома: лучше меньше серверов, но все рабочие
             print(f"домашняя проверка: оставляю {len(ok)} из {len(rows)}")
             return ok
         return rows

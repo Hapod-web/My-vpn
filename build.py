@@ -127,23 +127,48 @@ def extra_sources():
     return [norm_url(u) for u in dict.fromkeys(out)]
 
 
-def load(src):
-    if os.path.exists(src):
-        with open(src, encoding="utf-8", errors="ignore") as f:
-            text = f.read()
-    else:
-        req = urllib.request.Request(norm_url(src), headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=25) as r:
-            text = r.read().decode("utf-8", "ignore")
-    text = text.strip()
+SUB_UAS = ["Mozilla/5.0", "Happ/2.7.0", "v2rayNG/1.9.0", "Hiddify/2.0", "clash-verge/v2.0"]
+
+
+def parse_links(text):
+    text = (text or "").strip()
     if "<html" in text[:300].lower():  # страница вместо списка: ссылки могут лежать внутри текста
         text = re.sub(r"<[^>]+>", "\n", text)
     if not any(s in text for s in SCHEMES):
         try:
-            text = base64.b64decode(text + "=" * (-len(text) % 4)).decode("utf-8", "ignore")
+            raw = re.sub(r"\s+", "", text)
+            text = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode("utf-8", "ignore")
         except Exception:
             return []
     return [l.strip() for l in text.splitlines() if l.strip().startswith(SCHEMES)]
+
+
+def fetch_links(url, timeout=25):
+    """Подписки панелей (в т.ч. с привязкой к устройству) отдают серверы только «своим» приложениям:
+    пробуем несколько User-Agent и шлём заголовки устройства."""
+    import hashlib
+    hw = hashlib.md5(url.encode()).hexdigest()[:16]
+    last = None
+    for ua in SUB_UAS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept": "*/*", "x-hwid": hw, "x-device-os": "iOS",
+                                                       "x-ver-os": "18.0", "x-device-model": "iPhone15,2"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                got = parse_links(r.read(5_000_000).decode("utf-8", "ignore"))
+            if got:
+                return got
+        except Exception as e:
+            last = e
+    if last:
+        raise last
+    return []
+
+
+def load(src):
+    if os.path.exists(src):
+        with open(src, encoding="utf-8", errors="ignore") as f:
+            return parse_links(f.read())
+    return fetch_links(norm_url(src))
 
 
 def vmess_data(link):
@@ -431,7 +456,7 @@ def name_cc(link):
 
 
 PROBE = {"lte": {}, "wifi": {}}   # ссылка -> задержка (мс), измеренная НА ВАШЕМ телефоне/ПК в сетях РФ
-PROBE_MAX_AGE = 12 * 3600
+PROBE_MAX_AGE = 4 * 3600   # замеры из дома старше 4 часов не используем: бесплатные серверы живут недолго
 
 
 def load_probe():

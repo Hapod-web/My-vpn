@@ -784,21 +784,45 @@ def read_own(fn):
         return []
 
 
-if __name__ == "__main__":
+def install_ctl_proxy():
+    """Бот-режим: Worker и Telegram недоступны напрямую -> ходим к ним через локальный туннель бота (GZ_CTL_PROXY=127.0.0.1:18080)."""
+    px = os.environ.get("GZ_CTL_PROXY")
+    if not px:
+        return
+    class _P(urllib.request.BaseHandler):
+        handler_order = 100
+        def https_open(self, req):
+            if req.host.split(":")[0].endswith(("workers.dev", "telegram.org")):
+                req.set_proxy(px, "http")
+            return None
+    urllib.request.install_opener(urllib.request.build_opener(_P()))
+
+
+def main(bot=False):
+    """bot=True: сборка прямо из бота. Берём только серверы, проверенные из дома (PROBE), без скачивания и проверки источников."""
+    install_ctl_proxy()
     own_l, own_w = read_own("own_lte.txt"), read_own("own_wifi.txt")
     OWN.update(own_l + own_w)
     print(f"свои серверы: LTE {len(own_l)}, Wi-Fi {len(own_w)}")
     load_probe()
-    extra = extra_sources()  # ссылки, которые владелец добавил через бота (файл sources_extra.txt)
-    lte_c = own_l + list(PROBE["lte"]) + collect(LTE_SOURCES + extra, "LTE")
-    wifi_c = own_w + list(PROBE["wifi"]) + collect(WIFI_SOURCES + extra, "WiFi")
+    if bot:
+        lte_c, wifi_c = own_l + list(PROBE["lte"]), own_w + list(PROBE["wifi"])
+    else:
+        extra = extra_sources()  # ссылки, которые владелец добавил через бота (файл sources_extra.txt)
+        lte_c = own_l + list(PROBE["lte"]) + collect(LTE_SOURCES + extra, "LTE")
+        wifi_c = own_w + list(PROBE["wifi"]) + collect(WIFI_SOURCES + extra, "WiFi")
     # в LTE-список можно брать и «вайфайные» серверы: без режима белых списков они работают и на мобильной сети
     lte_l, wifi_l = build(lte_c + [l for l in wifi_c if l not in set(lte_c)], wifi_c)
     print(f"отобрано: {len(lte_l)} LTE + {len(wifi_l)} Wi-Fi")
     if len(lte_l) < MIN_OK or len(wifi_l) < MIN_OK:
         # источники/проверка сегодня подвели: оставляем прошлую рабочую подписку, а не затираем её пустой
         print("слишком мало живых серверов — файлы не обновляю", file=sys.stderr)
-        sys.exit(0)
+        sys.exit(3 if bot else 0)
+    try:   # что сейчас в подписке: бот сравнит с прошлым разом и напишет, кого убрали/добавили
+        with open("built.json", "w", encoding="utf-8") as f:
+            json.dump([{"k": "%s:%s" % endpoint(r["link"]), "n": nm, "l": 1 if (r, nm, d) in lte_l else 0} for r, nm, d in lte_l + wifi_l], f, ensure_ascii=False)
+    except Exception as e:
+        print(f"built.json: {e}", file=sys.stderr)
     lte, wifi = uris(lte_l), uris(wifi_l)
     write("lte.txt", "GAZGOLDEV LTE", lte)
     write("wifi.txt", "GAZGOLDEV WI-FI", wifi)
@@ -813,6 +837,8 @@ if __name__ == "__main__":
     pool_st = None
     tt_n = 0
     try:
+        if bot:
+            raise RuntimeError("в режиме бота не проверяется")
         tt = e2e_filter([r["link"] for r, _, _ in pool], "https://www.tiktok.com/") or []
         tts = set(tt)
         tt_n = len(tts)
@@ -854,3 +880,7 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"stats не отправлены: {type(e).__name__}", file=sys.stderr)
     print(f"sub.txt: {len(lte)} LTE + {len(wifi)} Wi-Fi; sub.json: {len(jl) + len(jw)} записей")
+
+
+if __name__ == "__main__":
+    main("--bot" in sys.argv)
